@@ -54,3 +54,13 @@ views:
           **Boot request** - {{ states('sensor.desktop_boot_request') }}
 
           Start from shutdown to choose an OS. Sleep resumes the existing session.
+      - type: button
+        name: Start second PC (Windows)
+        icon: mdi:microsoft-windows
+        tap_action:
+          action: perform-action
+          perform_action: switch.turn_on
+          target:
+            entity_id: switch.second_desktop
+        hold_action:
+          action: none

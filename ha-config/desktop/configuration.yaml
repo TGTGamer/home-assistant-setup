@@ -22,12 +22,18 @@
 # ------------------------------------------------------------------------------
 
 # Append to configuration.yaml. Merge existing switch and lovelace sections.
-# Set the three desktop values in the hub's secrets.yaml.
+# Set the desktop values in the hub's secrets.yaml.
 switch:
   - platform: wake_on_lan
     name: Desktop
     mac: !secret desktop_mac
     host: !secret desktop_host
+    broadcast_address: !secret desktop_broadcast
+    broadcast_port: 9
+  # Wake only. The second PC can change leases and may block ping.
+  - platform: wake_on_lan
+    name: Second desktop
+    mac: !secret second_desktop_mac
     broadcast_address: !secret desktop_broadcast
     broadcast_port: 9
 
