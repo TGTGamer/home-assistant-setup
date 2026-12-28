@@ -1,0 +1,56 @@
+# ------------------------------------------------------------------------------
+# File: ha-config/desktop/dashboard.yaml
+# Project: home-assistant-setup
+# Last modified: 2026-12-28
+#
+# Copyright 2026 TGTGamer - All Rights Reserved
+#
+# Licensed under the Fair Core License, Version 1.0, MIT Future License
+# (FCL-1.0-MIT); you may not use this file except in compliance with the
+# License in the LICENSE file at the root of this repository. Each version
+# becomes available under the MIT license on the second anniversary of the
+# date it is made available.
+#
+# You must not move, change, disable, or circumvent any license key
+# functionality in this software, or modify it to remove protected
+# functionality.
+#
+# Contributions are made under the TGTGamer Cooperation Commitment in
+# CONTRIBUTING.md, and everyone taking part follows CODE_OF_CONDUCT.md.
+#
+# DELETING THIS NOTICE AUTOMATICALLY VOIDS YOUR LICENSE
+# ------------------------------------------------------------------------------
+
+# Install as /config/desktop-dashboard.yaml.
+views:
+  - title: Desktop
+    path: power
+    cards:
+      - type: markdown
+        content: >-
+          **Desktop** - {{ {'on': 'Responding to ping', 'off': 'No ping response'}.get(states('switch.desktop'), 'Checking connection') }}
+      - type: horizontal-stack
+        cards:
+          - type: button
+            name: Start CachyOS
+            icon: mdi:linux
+            tap_action:
+              action: perform-action
+              perform_action: desktop_boot.start_cachyos
+            hold_action:
+              action: none
+          - type: button
+            name: Start Windows
+            icon: mdi:microsoft-windows
+            tap_action:
+              action: perform-action
+              perform_action: desktop_boot.start_windows
+              confirmation:
+                text: Wake from shutdown and restart once into Windows?
+            hold_action:
+              action: none
+      - type: markdown
+        content: >-
+          **Boot request** - {{ states('sensor.desktop_boot_request') }}
+
+          Start from shutdown to choose an OS. Sleep resumes the existing session.

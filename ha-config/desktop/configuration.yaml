@@ -1,0 +1,46 @@
+# ------------------------------------------------------------------------------
+# File: ha-config/desktop/configuration.yaml
+# Project: home-assistant-setup
+# Last modified: 2026-12-28
+#
+# Copyright 2026 TGTGamer - All Rights Reserved
+#
+# Licensed under the Fair Core License, Version 1.0, MIT Future License
+# (FCL-1.0-MIT); you may not use this file except in compliance with the
+# License in the LICENSE file at the root of this repository. Each version
+# becomes available under the MIT license on the second anniversary of the
+# date it is made available.
+#
+# You must not move, change, disable, or circumvent any license key
+# functionality in this software, or modify it to remove protected
+# functionality.
+#
+# Contributions are made under the TGTGamer Cooperation Commitment in
+# CONTRIBUTING.md, and everyone taking part follows CODE_OF_CONDUCT.md.
+#
+# DELETING THIS NOTICE AUTOMATICALLY VOIDS YOUR LICENSE
+# ------------------------------------------------------------------------------
+
+# Append to configuration.yaml. Merge existing switch and lovelace sections.
+# Set the three desktop values in the hub's secrets.yaml.
+switch:
+  - platform: wake_on_lan
+    name: Desktop
+    mac: !secret desktop_mac
+    host: !secret desktop_host
+    broadcast_address: !secret desktop_broadcast
+    broadcast_port: 9
+
+lovelace:
+  dashboards:
+    desktop-power:
+      mode: yaml
+      title: Desktop
+      icon: mdi:desktop-tower-monitor
+      show_in_sidebar: true
+      filename: desktop-dashboard.yaml
+
+# Install custom_components/desktop_boot and the host service first.
+desktop_boot:
+  key: !secret desktop_boot_key
+  enabled: true

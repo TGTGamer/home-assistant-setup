@@ -1,0 +1,42 @@
+# ------------------------------------------------------------------------------
+# File: ha-config/desktop/desktop-boot.service
+# Project: home-assistant-setup
+# Last modified: 2026-12-28
+#
+# Copyright 2026 TGTGamer - All Rights Reserved
+#
+# Licensed under the Fair Core License, Version 1.0, MIT Future License
+# (FCL-1.0-MIT); you may not use this file except in compliance with the
+# License in the LICENSE file at the root of this repository. Each version
+# becomes available under the MIT license on the second anniversary of the
+# date it is made available.
+#
+# You must not move, change, disable, or circumvent any license key
+# functionality in this software, or modify it to remove protected
+# functionality.
+#
+# Contributions are made under the TGTGamer Cooperation Commitment in
+# CONTRIBUTING.md, and everyone taking part follows CODE_OF_CONDUCT.md.
+#
+# DELETING THIS NOTICE AUTOMATICALLY VOIDS YOUR LICENSE
+# ------------------------------------------------------------------------------
+[Unit]
+Description=Check for a one-time Windows boot before login
+After=NetworkManager.service
+Before=systemd-user-sessions.service
+ConditionPathExists=/etc/desktop-boot/key
+ConditionPathExists=!/run/desktop-boot-attempted
+RefuseManualStart=yes
+
+[Service]
+Type=oneshot
+ExecStartPre=/usr/bin/touch /run/desktop-boot-attempted
+ExecStartPre=-/usr/bin/nm-online -q -t 8
+ExecStart=/usr/bin/python3 -Es /etc/desktop-boot/boot_client.py
+TimeoutStartSec=15
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target
