@@ -39,3 +39,8 @@ lovelace:
       icon: mdi:desktop-tower-monitor
       show_in_sidebar: true
       filename: desktop-dashboard.yaml
+
+# Install custom_components/desktop_boot and the host service first.
+desktop_boot:
+  key: !secret desktop_boot_key
+  enabled: true

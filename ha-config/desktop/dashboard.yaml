@@ -29,13 +29,28 @@ views:
       - type: markdown
         content: >-
           **Desktop** - {{ {'on': 'Responding to ping', 'off': 'No ping response'}.get(states('switch.desktop'), 'Checking connection') }}
-      - type: button
-        name: Wake desktop
-        icon: mdi:power
-        tap_action:
-          action: perform-action
-          perform_action: switch.turn_on
-          target:
-            entity_id: switch.desktop
-        hold_action:
-          action: none
+      - type: horizontal-stack
+        cards:
+          - type: button
+            name: Start CachyOS
+            icon: mdi:linux
+            tap_action:
+              action: perform-action
+              perform_action: desktop_boot.start_cachyos
+            hold_action:
+              action: none
+          - type: button
+            name: Start Windows
+            icon: mdi:microsoft-windows
+            tap_action:
+              action: perform-action
+              perform_action: desktop_boot.start_windows
+              confirmation:
+                text: Wake from shutdown and restart once into Windows?
+            hold_action:
+              action: none
+      - type: markdown
+        content: >-
+          **Boot request** - {{ states('sensor.desktop_boot_request') }}
+
+          Start from shutdown to choose an OS. Sleep resumes the existing session.

@@ -1,0 +1,9 @@
+{
+  "domain": "desktop_boot",
+  "name": "Desktop boot request",
+  "version": "1.0.0",
+  "dependencies": ["webhook", "switch"],
+  "codeowners": [],
+  "integration_type": "service",
+  "iot_class": "local_push"
+}
