@@ -13,8 +13,13 @@ shutdown. The client requires a fresh boot after the request, the pre-login
 marker and less than 90 seconds of uptime. It authenticates both messages
 with HMAC and a fresh nonce. It cannot run on demand via systemctl start.
 A missing hub, invalid response or hub restart leaves normal boot in place.
-Consumed means the hub issued the signed response. It does not confirm that
-Windows reached the login screen. An interrupted wake may leave an intent
+CachyOS started means the pre-login service checked in. Switching to Windows
+means the hub answered the request. The client uses bootctl set-oneshot,
+checks the EFI variable, then requests a normal restart. A local failure
+is reported to the hub. A new CachyOS boot during the request window is
+shown as a return to CachyOS. Windows has no startup reporter yet, so
+the hub shows Windows startup unconfirmed after the two-minute window.
+Ping by itself cannot identify an OS. An interrupted wake may leave an intent
 pending until expiry. Wait two minutes before a manual start in that case.
 
 ## Rebuild

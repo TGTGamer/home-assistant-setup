@@ -49,40 +49,43 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     def status(value: str) -> None:
         hass.states.async_set("sensor.desktop_boot_request", value)
 
-    def expire(issued: int) -> None:
-        if queue.issued == issued:
-            queue.issued = 0
-            status("Expired")
+    def expire(request: Queue) -> None:
+        if request is queue:
+            queue.expire()
+            status(queue.status)
 
     async def start(call: ServiceCall) -> None:
+        nonlocal queue
         if call.service == "start_windows" and not enabled:
             raise HomeAssistantError("Windows switching has not been enabled")
         if not hass.states.is_state("switch.desktop", "off"):
             raise HomeAssistantError("Desktop is online or its status is unknown")
-        if queue.issued and call.service == "start_windows":
+        if queue.switching or (queue.issued and queue.windows and call.service == "start_windows"):
             raise HomeAssistantError("Windows request already pending")
-        queue.issued = int(time.time()) if call.service == "start_windows" else 0
-        if queue.issued:
-            hass.loop.call_later(TTL, expire, queue.issued)
-        status("Windows pending" if queue.issued else "CachyOS wake sent")
+        queue = Queue()
+        queue.start(call.service == "start_windows", int(time.time()))
+        hass.loop.call_later(TTL, expire, queue)
+        status(queue.status)
         try:
             await hass.services.async_call(
                 "switch", "turn_on", {"entity_id": "switch.desktop"}, blocking=True
             )
         except Exception:
             queue.issued = 0
-            status("Wake failed")
+            queue.status = "Wake failed"
+            status(queue.status)
             raise
 
     async def claim(_hass: HomeAssistant, _id: str, request: web.Request) -> web.Response:
+        previous = queue.status
         result = queue.claim(
             key,
             request.headers.get("X-Boot-Claim", ""),
             request.headers.get("X-Boot-Proof", ""),
             int(time.time()),
         )
-        if result and request.headers["X-Boot-Claim"].startswith("claim:"):
-            status("Windows request consumed")
+        if previous != queue.status:
+            status(queue.status)
         return web.Response(text=result)
 
     webhook.async_register(
