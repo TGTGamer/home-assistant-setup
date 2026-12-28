@@ -25,15 +25,25 @@
 views:
   - title: Desktop
     path: power
-    cards:
-      - type: markdown
-        content: >-
-          **Desktop** - {{ {'on': 'Responding to ping', 'off': 'No ping response'}.get(states('switch.desktop'), 'Checking connection') }}
-      - type: horizontal-stack
+    type: sections
+    max_columns: 2
+    sections:
+      - type: grid
         cards:
+          - type: heading
+            heading: !secret desktop_label
+            heading_style: title
+            icon: mdi:desktop-tower-monitor
+          - type: markdown
+            grid_options: {columns: full, rows: auto}
+            content: >-
+              {{ {'on': 'Responding to ping', 'off': 'No ping response'}.get(states('switch.desktop'), 'Checking connection') }}
+              · Boot request: {{ states('sensor.desktop_boot_request') }}
           - type: button
             name: Start CachyOS
             icon: mdi:linux
+            icon_height: 32px
+            grid_options: {columns: 6, rows: 2}
             tap_action:
               action: perform-action
               perform_action: desktop_boot.start_cachyos
@@ -42,46 +52,56 @@ views:
           - type: button
             name: Start Windows
             icon: mdi:microsoft-windows
+            icon_height: 32px
+            grid_options: {columns: 6, rows: 2}
             tap_action:
               action: perform-action
               perform_action: desktop_boot.start_windows
               confirmation:
-                text: Wake from shutdown and restart once into Windows?
+                text: Wake from shutdown and restart once into Windows? Sleep resumes the current OS.
             hold_action:
               action: none
-      - type: markdown
-        content: >-
-          **Boot request** - {{ states('sensor.desktop_boot_request') }}
-
-          Start from shutdown to choose an OS. Sleep resumes the existing session.
-      - type: button
-        name: Start second PC (Windows)
-        icon: mdi:microsoft-windows
-        tap_action:
-          action: perform-action
-          perform_action: switch.turn_on
-          target:
-            entity_id: switch.second_desktop
-        hold_action:
-          action: none
-      - type: markdown
-        content: >-
-          **Second PC** - {{ {'on': 'Responding to ping', 'off': 'No ping response'}.get(states('switch.second_desktop'), 'Checking connection') }}
-
-          Ping checks the reserved address. No response can also mean a different lease or a firewall rule.
-      - type: history-graph
-        title: Desktop ping history (24 hours)
-        hours_to_show: 24
-        entities:
-          - entity: switch.desktop
-            name: Desktop
-          - entity: switch.second_desktop
-            name: Second PC
-      - type: button
-        name: Review ping history
-        icon: mdi:chart-timeline-variant
-        tap_action:
-          action: navigate
-          navigation_path: /history?entity_id=switch.second_desktop
-        hold_action:
-          action: none
+      - type: grid
+        cards:
+          - type: heading
+            heading: !secret second_desktop_label
+            heading_style: title
+            icon: mdi:desktop-tower-monitor
+          - type: markdown
+            grid_options: {columns: full, rows: auto}
+            content: >-
+              {{ {'on': 'Responding to ping', 'off': 'No ping response'}.get(states('switch.second_desktop'), 'Checking connection') }}
+          - type: button
+            name: Start Windows
+            icon: mdi:microsoft-windows
+            icon_height: 32px
+            grid_options: {columns: 6, rows: 2}
+            tap_action:
+              action: perform-action
+              perform_action: switch.turn_on
+              target:
+                entity_id: switch.second_desktop
+            hold_action:
+              action: none
+          - type: button
+            name: Ping history
+            icon: mdi:chart-timeline-variant
+            icon_height: 32px
+            grid_options: {columns: 6, rows: 2}
+            tap_action:
+              action: navigate
+              navigation_path: /history?entity_id=switch.second_desktop
+            hold_action:
+              action: none
+      - type: grid
+        column_span: 2
+        cards:
+          - type: history-graph
+            title: Ping history (24 hours)
+            grid_options: {columns: full, rows: auto}
+            hours_to_show: 24
+            entities:
+              - entity: switch.desktop
+                name: !secret desktop_label
+              - entity: switch.second_desktop
+                name: !secret second_desktop_label

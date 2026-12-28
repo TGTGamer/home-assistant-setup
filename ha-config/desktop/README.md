@@ -28,20 +28,21 @@ pending until expiry. Wait two minutes before a manual start in that case.
    without starting it. Check the Limine entry name with bootctl list.
 3. Copy custom_components/desktop_boot under /config/custom_components.
    Set desktop_mac, desktop_host, desktop_broadcast, second_desktop_mac and second_desktop_host
-   in secrets.yaml. Both wired adapters share the same LAN broadcast address.
+   in secrets.yaml. Set desktop_label and second_desktop_label there too.
+   These labels appear on the dashboard and in its history graph.
    Merge configuration.yaml with the hub configuration and install
    dashboard.yaml as /config/desktop-dashboard.yaml. Check the configuration
    before restarting Core.
 4. Run the installed boot_client.py with --probe as root. This verifies
    authentication without claiming a request or restarting the desktop.
-5. Start second PC (Windows) sends a magic packet to the second wired MAC.
+5. Start Windows in the second section sends a magic packet to the second wired MAC.
    This assumes Windows is the default OS. The host setting is only for ping.
    Use the reserved address. A different lease or blocked ICMP will show
    no response even when the PC is running. Wake still uses the MAC.
-6. Desktop ping history shows the last 24 hours for both machines. Review
-   ping history opens the second PC in History. Select a date range
-   within the recorder retention
-   period. On means a ping reply and off means no reply.
+6. Ping history shows the last 24 hours for both machines. The
+   Ping history button opens the second PC in History. Select a date range
+   within the recorder retention period. On means a ping reply and off means
+   no reply.
 
 To disable automatic switching, disable desktop-boot.service on the desktop
 and set enabled to false in desktop_boot on the hub, then restart Core.
