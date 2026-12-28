@@ -64,3 +64,24 @@ views:
             entity_id: switch.second_desktop
         hold_action:
           action: none
+      - type: markdown
+        content: >-
+          **Second PC** - {{ {'on': 'Responding to ping', 'off': 'No ping response'}.get(states('switch.second_desktop'), 'Checking connection') }}
+
+          Ping checks the reserved address. No response can also mean a different lease or a firewall rule.
+      - type: history-graph
+        title: Desktop ping history (24 hours)
+        hours_to_show: 24
+        entities:
+          - entity: switch.desktop
+            name: Desktop
+          - entity: switch.second_desktop
+            name: Second PC
+      - type: button
+        name: Review ping history
+        icon: mdi:chart-timeline-variant
+        tap_action:
+          action: navigate
+          navigation_path: /history?entity_id=switch.second_desktop
+        hold_action:
+          action: none

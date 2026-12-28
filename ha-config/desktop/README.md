@@ -27,7 +27,7 @@ pending until expiry. Wait two minutes before a manual start in that case.
 2. Install desktop-boot.service under /etc/systemd/system and enable it
    without starting it. Check the Limine entry name with bootctl list.
 3. Copy custom_components/desktop_boot under /config/custom_components.
-   Set desktop_mac, desktop_host, desktop_broadcast and second_desktop_mac
+   Set desktop_mac, desktop_host, desktop_broadcast, second_desktop_mac and second_desktop_host
    in secrets.yaml. Both wired adapters share the same LAN broadcast address.
    Merge configuration.yaml with the hub configuration and install
    dashboard.yaml as /config/desktop-dashboard.yaml. Check the configuration
@@ -35,8 +35,13 @@ pending until expiry. Wait two minutes before a manual start in that case.
 4. Run the installed boot_client.py with --probe as root. This verifies
    authentication without claiming a request or restarting the desktop.
 5. Start second PC (Windows) sends a magic packet to the second wired MAC.
-   This assumes Windows is the default OS. There is no boot override or ping
-   check on this PC. A DHCP lease change within the LAN needs no update.
+   This assumes Windows is the default OS. The host setting is only for ping.
+   Use the reserved address. A different lease or blocked ICMP will show
+   no response even when the PC is running. Wake still uses the MAC.
+6. Desktop ping history shows the last 24 hours for both machines. Review
+   ping history opens the second PC in History. Select a date range
+   within the recorder retention
+   period. On means a ping reply and off means no reply.
 
 To disable automatic switching, disable desktop-boot.service on the desktop
 and set enabled to false in desktop_boot on the hub, then restart Core.
