@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 # File: ha-config/desktop/dashboard.yaml
 # Project: home-assistant-setup
-# Last modified: 2026-12-28
+# Last modified: 2026-12-29
 #
 # Copyright 2026 TGTGamer - All Rights Reserved
 #
@@ -255,6 +255,30 @@ views:
                 name: !secret desktop_label
               - entity: switch.second_desktop
                 name: !secret second_desktop_label
+      - type: grid
+        cards:
+          - type: history-graph
+            title: CPU usage (24 hours)
+            hours_to_show: 24
+            min_y_axis: 0
+            max_y_axis: 100
+            entities:
+              - entity: sensor.desktop_cpu
+                name: !secret desktop_label
+              - entity: sensor.second_desktop_cpu
+                name: !secret second_desktop_label
+      - type: grid
+        cards:
+          - type: history-graph
+            title: RAM usage (24 hours)
+            hours_to_show: 24
+            min_y_axis: 0
+            max_y_axis: 100
+            entities:
+              - entity: sensor.desktop_ram
+                name: !secret desktop_label
+              - entity: sensor.second_desktop_ram
+                name: !secret second_desktop_label
   - type: sections
     title: !secret desktop_label
     subview: true
@@ -274,6 +298,8 @@ views:
                 name: Session
               - entity: sensor.desktop_last_start
                 name: Last startup
+              - entity: sensor.desktop_uptime_hours
+                name: Uptime in hours
               - entity: sensor.desktop_last_seen
                 name: Last report
               - entity: sensor.desktop_last_wake
@@ -334,6 +360,80 @@ views:
                 name: GPU
       - type: grid
         cards:
+          - type: statistics-graph
+            title: CPU usage (24 hours)
+            days_to_show: 1
+            period: 5minute
+            chart_type: line
+            stat_types: [min, mean, max]
+            entities:
+              - entity: sensor.desktop_cpu
+                name: CPU usage
+      - type: grid
+        cards:
+          - type: statistics-graph
+            title: RAM usage (24 hours)
+            days_to_show: 1
+            period: 5minute
+            chart_type: line
+            stat_types: [min, mean, max]
+            entities:
+              - entity: sensor.desktop_ram
+                name: RAM usage
+      - type: grid
+        cards:
+          - type: statistics-graph
+            title: Free space (7 days)
+            days_to_show: 7
+            period: hour
+            chart_type: line
+            stat_types: [min, mean, max]
+            entities:
+              - entity: sensor.desktop_free
+                name: Free space
+      - type: grid
+        cards:
+          - type: statistics-graph
+            title: Uptime (7 days)
+            days_to_show: 7
+            period: hour
+            chart_type: line
+            stat_types: [min, mean, max]
+            entities:
+              - entity: sensor.desktop_uptime_hours
+                name: Uptime
+      - type: grid
+        cards:
+          - type: statistics-graph
+            title: GPU temperature (24 hours)
+            days_to_show: 1
+            period: 5minute
+            chart_type: line
+            stat_types: [min, mean, max]
+            entities:
+              - entity: sensor.desktop_gpu_temp
+                name: GPU temperature
+            visibility:
+              - condition: state
+                entity: sensor.desktop_gpu_temp
+                state_not: [unknown, unavailable]
+      - type: grid
+        cards:
+          - type: statistics-graph
+            title: GPU power (24 hours)
+            days_to_show: 1
+            period: 5minute
+            chart_type: line
+            stat_types: [min, mean, max]
+            entities:
+              - entity: sensor.desktop_gpu_power
+                name: GPU power
+            visibility:
+              - condition: state
+                entity: sensor.desktop_gpu_power
+                state_not: [unknown, unavailable]
+      - type: grid
+        cards:
           - type: history-graph
             title: Operations (24 hours)
             hours_to_show: 24
@@ -361,6 +461,8 @@ views:
                 name: Session
               - entity: sensor.second_desktop_last_start
                 name: Last startup
+              - entity: sensor.second_desktop_uptime_hours
+                name: Uptime in hours
               - entity: sensor.second_desktop_last_seen
                 name: Last report
               - entity: sensor.second_desktop_last_wake
@@ -417,6 +519,80 @@ views:
                 name: CPU
               - entity: sensor.second_desktop_gpu_temp
                 name: GPU
+      - type: grid
+        cards:
+          - type: statistics-graph
+            title: CPU usage (24 hours)
+            days_to_show: 1
+            period: 5minute
+            chart_type: line
+            stat_types: [min, mean, max]
+            entities:
+              - entity: sensor.second_desktop_cpu
+                name: CPU usage
+      - type: grid
+        cards:
+          - type: statistics-graph
+            title: RAM usage (24 hours)
+            days_to_show: 1
+            period: 5minute
+            chart_type: line
+            stat_types: [min, mean, max]
+            entities:
+              - entity: sensor.second_desktop_ram
+                name: RAM usage
+      - type: grid
+        cards:
+          - type: statistics-graph
+            title: Free space (7 days)
+            days_to_show: 7
+            period: hour
+            chart_type: line
+            stat_types: [min, mean, max]
+            entities:
+              - entity: sensor.second_desktop_free
+                name: Free space
+      - type: grid
+        cards:
+          - type: statistics-graph
+            title: Uptime (7 days)
+            days_to_show: 7
+            period: hour
+            chart_type: line
+            stat_types: [min, mean, max]
+            entities:
+              - entity: sensor.second_desktop_uptime_hours
+                name: Uptime
+      - type: grid
+        cards:
+          - type: statistics-graph
+            title: GPU temperature (24 hours)
+            days_to_show: 1
+            period: 5minute
+            chart_type: line
+            stat_types: [min, mean, max]
+            entities:
+              - entity: sensor.second_desktop_gpu_temp
+                name: GPU temperature
+            visibility:
+              - condition: state
+                entity: sensor.second_desktop_gpu_temp
+                state_not: [unknown, unavailable]
+      - type: grid
+        cards:
+          - type: statistics-graph
+            title: GPU power (24 hours)
+            days_to_show: 1
+            period: 5minute
+            chart_type: line
+            stat_types: [min, mean, max]
+            entities:
+              - entity: sensor.second_desktop_gpu_power
+                name: GPU power
+            visibility:
+              - condition: state
+                entity: sensor.second_desktop_gpu_power
+                state_not: [unknown, unavailable]
       - type: grid
         cards:
           - type: history-graph

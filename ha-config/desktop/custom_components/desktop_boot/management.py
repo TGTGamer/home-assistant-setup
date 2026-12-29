@@ -96,7 +96,17 @@ class Management:
         sensor("operation", pc.result)
         sensor("wake_seconds", pc.duration, unit_of_measurement="s")
         for metric, unit in METRICS.items():
-            sensor(metric, pc.metrics.get(metric) if online else None, unit_of_measurement=unit)
+            attrs = {"unit_of_measurement": unit}
+            if metric in {"cpu", "ram", "free", "gpu_temp", "gpu_power"}:
+                attrs["state_class"] = "measurement"
+            sensor(metric, pc.metrics.get(metric) if online else None, **attrs)
+        uptime = pc.metrics.get("uptime") if online else None
+        sensor(
+            "uptime_hours",
+            round(uptime / 3600, 2) if uptime is not None else None,
+            unit_of_measurement="h",
+            state_class="measurement",
+        )
         for field, stamp in (
             ("last_start", pc.startup),
             ("last_seen", pc.seen),
