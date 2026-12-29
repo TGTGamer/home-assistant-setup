@@ -385,7 +385,7 @@ views:
           - type: statistics-graph
             title: Free space (7 days)
             days_to_show: 7
-            period: hour
+            period: 5minute
             chart_type: line
             stat_types: [min, mean, max]
             entities:
@@ -396,7 +396,7 @@ views:
           - type: statistics-graph
             title: Uptime (7 days)
             days_to_show: 7
-            period: hour
+            period: 5minute
             chart_type: line
             stat_types: [min, mean, max]
             entities:
@@ -546,7 +546,7 @@ views:
           - type: statistics-graph
             title: Free space (7 days)
             days_to_show: 7
-            period: hour
+            period: 5minute
             chart_type: line
             stat_types: [min, mean, max]
             entities:
@@ -557,7 +557,7 @@ views:
           - type: statistics-graph
             title: Uptime (7 days)
             days_to_show: 7
-            period: hour
+            period: 5minute
             chart_type: line
             stat_types: [min, mean, max]
             entities:
