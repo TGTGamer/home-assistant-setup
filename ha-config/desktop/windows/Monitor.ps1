@@ -28,6 +28,65 @@ Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
 public static class DesktopPrompt {
+    [StructLayout(LayoutKind.Sequential)]
+    struct Session {
+        public int Id;
+        public IntPtr Station;
+        public int State;
+    }
+    // WTSINFOEXW contains a DWORD and an 8-byte aligned union on Windows x64.
+    [StructLayout(LayoutKind.Explicit)]
+    struct InfoHeader {
+        [FieldOffset(0)] public int Level;
+        [FieldOffset(8)] public int Id;
+        [FieldOffset(12)] public int State;
+        [FieldOffset(16)] public int Flags;
+    }
+    [DllImport("wtsapi32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
+    static extern bool WTSEnumerateSessions(IntPtr server, int reserved, int version,
+        out IntPtr sessions, out int count);
+    [DllImport("wtsapi32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
+    static extern bool WTSQuerySessionInformation(IntPtr server, int id, int field,
+        out IntPtr info, out int size);
+    [DllImport("wtsapi32.dll")]
+    static extern void WTSFreeMemory(IntPtr memory);
+
+    public static string ReadSession(out int id) {
+        id = -1;
+        if (IntPtr.Size != 8) return "Unknown";
+        IntPtr list;
+        int count;
+        if (!WTSEnumerateSessions(IntPtr.Zero, 0, 1, out list, out count)) return "Unknown";
+        string result = "Signed out";
+        try {
+            if (count < 1) return "Unknown";
+            for (int n = 0; n < count; n++) {
+                IntPtr ptr = IntPtr.Add(list, n * Marshal.SizeOf(typeof(Session)));
+                Session item = (Session)Marshal.PtrToStructure(ptr, typeof(Session));
+                if (item.Id == 0 || item.State == 6) continue; // Services or listener
+                IntPtr data;
+                int size;
+                if (!WTSQuerySessionInformation(IntPtr.Zero, item.Id, 5, out data, out size))
+                    return "Unknown"; // WTSUserName
+                try {
+                    if (size < 2 || data == IntPtr.Zero) return "Unknown";
+                    if (Marshal.ReadInt16(data) == 0) continue;
+                } finally { WTSFreeMemory(data); }
+                if (item.State == 4) return "Disconnected";
+                if (item.State != 0 || id != -1) return "Unknown";
+                id = item.Id;
+                if (!WTSQuerySessionInformation(IntPtr.Zero, id, 25, out data, out size))
+                    return "Unknown"; // WTSSessionInfoEx
+                try {
+                    if (size < Marshal.SizeOf(typeof(InfoHeader))) return "Unknown";
+                    InfoHeader h = (InfoHeader)Marshal.PtrToStructure(data, typeof(InfoHeader));
+                    if (h.Level != 1 || h.Id != id || h.State != 0) return "Unknown";
+                    result = h.Flags == 0 ? "Locked" : h.Flags == 1 ? "Unlocked" : "Unknown";
+                } finally { WTSFreeMemory(data); }
+            }
+            return result;
+        } finally { WTSFreeMemory(list); }
+    }
     [DllImport("wtsapi32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
     public static extern bool WTSSendMessage(IntPtr server, int session, string title,
       int titleLength, string message, int length, int style, int timeout, out int reply, bool wait);
@@ -40,20 +99,37 @@ $hmac.Key = [byte[]]@(for ($i=0; $i -lt 64; $i+=2) { [Convert]::ToByte($settings
 function Get-DesktopProof([string]$Text) {
     return [BitConverter]::ToString($hmac.ComputeHash([Text.Encoding]::ASCII.GetBytes($Text))).Replace('-','').ToLowerInvariant()
 }
+function Get-DesktopSession {
+    $id = -1
+    try { $state = [DesktopPrompt]::ReadSession([ref]$id) }
+    catch { $state = 'Unknown' }
+    return @{State=$state; Id=$id}
+}
+function Request-DesktopApproval([int]$Id, [string]$Operation) {
+    $response = 0
+    $title = 'Home Assistant'
+    $text = "Allow remote $Operation now? Save work before choosing Yes. No reply within 40 seconds cancels the request."
+    $ok = [DesktopPrompt]::WTSSendMessage([IntPtr]::Zero,$Id,$title,$title.Length*2,$text,$text.Length*2,0x134,40,[ref]$response,$true)
+    if (!$ok) { return 'blocked' }
+    if ($response -eq 32000) { return 'timed out' }
+    if ($response -ne 6) { return 'cancelled' }
+    return 'approved'
+}
 function Confirm-DesktopPower([string]$Operation) {
-    $sessions = @(Get-Process -Name explorer -ErrorAction SilentlyContinue | Select-Object -ExpandProperty SessionId -Unique)
-    if (!$sessions.Count) {
-        if ((Get-CimInstance Win32_ComputerSystem).UserName) { return $false }
-        return -not (Get-CimInstance Win32_LogonSession -Filter 'LogonType=2 OR LogonType=10' | Where-Object { Get-CimAssociatedInstance -InputObject $_ -ResultClassName Win32_UserAccount })
+    $before = Get-DesktopSession
+    switch ($before.State) {
+        'Signed out' { break }
+        'Locked' { if ($Operation -ne 'shutdown') { return 'blocked' }; break }
+        'Unlocked' {
+            $answer = Request-DesktopApproval $before.Id $Operation
+            if ($answer -ne 'approved') { return $answer }
+            break
+        }
+        default { return 'blocked' }
     }
-    foreach ($session in $sessions) {
-        $response = 0
-        $title = 'Home Assistant'
-        $text = "Allow remote $Operation now? Save your work before choosing Yes."
-        $ok = [DesktopPrompt]::WTSSendMessage([IntPtr]::Zero,$session,$title,$title.Length*2,$text,$text.Length*2,0x134,40,[ref]$response,$true)
-        if (!$ok -or $response -ne 6) { return $false }
-    }
-    return $true
+    $after = Get-DesktopSession
+    if ($before.State -ne $after.State -or $before.Id -ne $after.Id) { return 'blocked' }
+    return 'approved'
 }
 $handler = [Net.Http.HttpClientHandler]::new()
 $handler.UseProxy = $false
@@ -90,7 +166,8 @@ while ($true) {
             }
         }
         $nonce=[guid]::NewGuid().ToString('N')
-        $body=@{boot=$boot;time=[DateTimeOffset]::UtcNow.ToUnixTimeSeconds();nonce=$nonce;metrics=$stats;active=[bool](Get-Process -Name explorer -ErrorAction SilentlyContinue);result=$result}|ConvertTo-Json -Compress
+        $session = Get-DesktopSession
+        $body=@{boot=$boot;time=[DateTimeOffset]::UtcNow.ToUnixTimeSeconds();nonce=$nonce;metrics=$stats;active=($session.State -eq 'Unlocked');session=$session.State;result=$result}|ConvertTo-Json -Compress
         $request=[Net.Http.HttpRequestMessage]::new([Net.Http.HttpMethod]::Post,$settings.endpoint)
         $request.Content=[Net.Http.StringContent]::new($body)
         $request.Headers.Add('X-PC',[string]$settings.client)
@@ -104,7 +181,8 @@ while ($true) {
         $result=''
         if ($action -in 'shutdown','restart','cachyos') {
             $result='failed'
-            if (!(Confirm-DesktopPower $action)) { $result='cancelled' }
+            $decision = Confirm-DesktopPower $action
+            if ($decision -ne 'approved') { $result=$decision }
             else {
                 $flag = if ($action -eq 'shutdown') { '/s' } else { '/r' }
                 & "$env:SystemRoot\System32\shutdown.exe" $flag /t 0

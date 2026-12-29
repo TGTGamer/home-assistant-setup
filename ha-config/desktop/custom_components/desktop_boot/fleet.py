@@ -59,6 +59,7 @@ class Computer:
     last_stamp: int = 0
     metrics: dict[str, float] = field(default_factory=dict)
     active: bool = False
+    session: str = "Unknown"
     pending: str = ""
     deadline: int = 0
     delivered: bool = False
@@ -128,6 +129,13 @@ class Computer:
                 self.pending = ""
         self.os, self.boot, self.seen, self.last_stamp = os_name, boot, now, stamp
         self.active = bool(data.get("active", True))
+        self.session = "Signed in" if self.active else "No session"
+        if os_name == "Windows":
+            label = data.get("session")
+            if label in ("Unlocked", "Locked", "Signed out", "Disconnected", "Unknown"):
+                self.session = label
+            elif self.active:
+                self.session = "Session detected"
         self.metrics = metrics
         if self.requested:
             self.duration = now - self.wake_time
@@ -143,7 +151,13 @@ class Computer:
             self.delivered = True
             self.deadline = now + 120
             self.result = f"Awaiting {action} confirmation"
-        elif self.pending and data.get("result") in ("cancelled", "failed", "accepted"):
+        elif self.pending and data.get("result") in (
+            "cancelled",
+            "failed",
+            "accepted",
+            "timed out",
+            "blocked",
+        ):
             outcome = data["result"]
             self.result = f"{self.pending} {outcome}"
             if outcome != "accepted" or self.pending == "shutdown":

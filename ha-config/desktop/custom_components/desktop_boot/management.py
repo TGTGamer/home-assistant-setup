@@ -92,7 +92,7 @@ class Management:
             if states.is_state("switch." + name, "on")
             else "No response",
         )
-        sensor("session", ("Signed in" if pc.active else "No session") if online else None)
+        sensor("session", pc.session if online else None)
         sensor("operation", pc.result)
         sensor("wake_seconds", pc.duration, unit_of_measurement="s")
         for metric, unit in METRICS.items():

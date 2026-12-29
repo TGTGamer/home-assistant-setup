@@ -108,3 +108,26 @@ def test_local_confirmation(monkeypatch: pytest.MonkeyPatch, answer: int, expect
         assert "/usr/bin/kdialog" in run.call_args.args[0]
         assert "--reuid=1000" in run.call_args.args[0]
         assert "/usr/bin/systemctl" not in run.call_args.args[0]
+
+
+@pytest.mark.parametrize("session", ["Locked", "Unlocked", "Signed out", "Unknown", "Disconnected"])
+def test_windows_session(session: str) -> None:
+    pc = Computer()
+    key = secrets.token_bytes(32)
+    boot = secrets.token_hex(16)
+
+    def report(now: int, **extra: str) -> None:
+        raw = json.dumps(
+            dict(time=now, boot=boot, nonce=secrets.token_hex(16), metrics={}, **extra)
+        )
+        assert pc.receive(key, "Windows", raw, mac(key, "poll:" + raw), now)
+
+    report(100)
+    assert pc.session == "Session detected"
+    report(115, session=session)
+    assert pc.session == session
+    pc.request("shutdown", 116)
+    report(130, session=session)
+    report(175, session=session, result="timed out")
+    assert pc.result == "shutdown timed out"
+    assert not pc.pending

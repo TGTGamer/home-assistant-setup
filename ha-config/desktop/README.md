@@ -89,3 +89,19 @@ requested OS. It does not imply a user has logged in. Check the diagnostics
 subviews for recent operations, check-in timestamps, temperatures and system
 disk space. Unsupported metrics are unavailable. Recorder history persists
 across Core restarts while outstanding requests are intentionally discarded.
+
+### Updating existing Windows monitors
+
+Extract the trusted update into a private folder. Run Update.ps1 there
+as administrator alongside Monitor.ps1. This keeps settings.bin and the
+scheduled task, saves Monitor.ps1.previous, and restarts only the task.
+For a manual rollback, stop the task, copy the previous script over the
+current one under Program Files, and start the task again.
+
+On 64-bit Windows the monitor checks Windows session lock flags, then
+rechecks the session before acting. Dashboard-confirmed shutdown is
+allowed at the lock screen or when signed out. Locked sessions block
+restart. An unlocked user must approve within 40 seconds. No response
+cancels the request. Disconnected, ambiguous or unknown sessions block
+power actions. Older agents report only session presence. Windows may
+still block shutdown if an application needs attention.
