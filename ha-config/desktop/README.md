@@ -17,8 +17,8 @@ CachyOS started means the pre-login service checked in. Switching to Windows
 means the hub answered the request. The client uses bootctl set-oneshot,
 checks the EFI variable, then requests a normal restart. A local failure
 is reported to the hub. A new CachyOS boot during the request window is
-shown as a return to CachyOS. Windows has no startup reporter yet, so
-the hub shows Windows startup unconfirmed after the two-minute window.
+shown as a return to CachyOS. Without the Windows reporter,
+the hub reports an unconfirmed startup after the request window.
 Ping by itself cannot identify an OS. An interrupted wake may leave an intent
 pending until expiry. Wait two minutes before a manual start in that case.
 
@@ -33,7 +33,7 @@ pending until expiry. Wait two minutes before a manual start in that case.
    without starting it. Check the Limine entry name with bootctl list.
 3. Copy custom_components/desktop_boot under /config/custom_components.
    Set desktop_mac, desktop_host, desktop_broadcast, second_desktop_mac and second_desktop_host
-   in secrets.yaml. Set desktop_label and second_desktop_label there too.
+   in secrets.yaml. Set desktop_label and second_desktop_label there too. See Live management for the reporter settings.
    These labels appear on the dashboard and in its history graph.
    Merge configuration.yaml with the hub configuration and install
    dashboard.yaml as /config/desktop-dashboard.yaml. Check the configuration
@@ -52,3 +52,40 @@ pending until expiry. Wait two minutes before a manual start in that case.
 To disable automatic switching, disable desktop-boot.service on the desktop
 and set enabled to false in desktop_boot on the hub, then restart Core.
 The standard wake switch remains available.
+
+## Live management
+
+Install monitor.py, boot_client.py, protocol.py and fleet.py together under
+/etc/desktop-boot. Give the reporter the wired interface name in interface
+and the desktop_monitor_linux key in monitor.key. Keep this directory
+root-only. Enable desktop-monitor.service after the hub is ready. The
+reporter makes outbound, signed local requests every 15 seconds. Telemetry
+is authenticated but visible on the LAN. Choose independent random 32-byte
+hex keys for desktop_monitor_linux, desktop_monitor_windows and
+desktop_monitor_second. Keep all keys in the hub secrets file. Set
+desktop_monitor_phone to a Companion App notify entity.
+
+The monitor advertises the OS only for 65 seconds after a signed report.
+A ping reply alone cannot enable management. Administrator actions expire
+after 40 seconds if not collected. An active KDE session must accept the
+local dialog. Locked or idle KDE sessions rely on the dashboard confirmation.
+The monitor does not force applications closed. A restart follows the
+default loader entry unless the one-time Windows action is used.
+
+Windows setup needs a private archive containing the scripts in windows/
+and settings.json with client (windows or second), key and endpoint (the
+local hub URL ending in /api/webhook/desktop_monitor). Extract privately
+and run Setup.cmd as administrator. The scheduled task runs as SYSTEM,
+stores its configuration under Program Files using machine DPAPI and a
+restricted ACL and asks interactive desktop users for approval. Remove
+the extracted installer after use. To uninstall, stop and unregister
+the Home Desktop Monitor task and remove its Program Files directory.
+Never commit archives, settings, addresses or private keys.
+
+The primary PC sends wake outcomes and a 01:00 local reminder to the chosen
+phone if it has been running for at least two hours. The notification centre
+also records results. Wake confirmation means a signed report from the
+requested OS. It does not imply a user has logged in. Check the diagnostics
+subviews for recent operations, check-in timestamps, temperatures and system
+disk space. Unsupported metrics are unavailable. Recorder history persists
+across Core restarts while outstanding requests are intentionally discarded.

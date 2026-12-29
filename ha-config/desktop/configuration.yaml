@@ -50,3 +50,9 @@ lovelace:
 desktop_boot:
   key: !secret desktop_boot_key
   enabled: true
+  desktop_label: !secret desktop_label
+  second_desktop_label: !secret second_desktop_label
+  linux_key: !secret desktop_monitor_linux
+  windows_key: !secret desktop_monitor_windows
+  second_key: !secret desktop_monitor_second
+  phone: !secret desktop_monitor_phone

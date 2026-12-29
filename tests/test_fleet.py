@@ -1,0 +1,110 @@
+# ------------------------------------------------------------------------------
+# File: tests/test_fleet.py
+# Project: home-assistant-setup
+# Last modified: 2026-12-29
+#
+# Copyright 2026 TGTGamer - All Rights Reserved
+#
+# Licensed under the Fair Core License, Version 1.0, MIT Future License
+# (FCL-1.0-MIT); you may not use this file except in compliance with the
+# License in the LICENSE file at the root of this repository. Each version
+# becomes available under the MIT license on the second anniversary of the
+# date it is made available.
+#
+# You must not move, change, disable, or circumvent any license key
+# functionality in this software, or modify it to remove protected
+# functionality.
+#
+# Contributions are made under the TGTGamer Cooperation Commitment in
+# CONTRIBUTING.md, and everyone taking part follows CODE_OF_CONDUCT.md.
+#
+# DELETING THIS NOTICE AUTOMATICALLY VOIDS YOUR LICENSE
+# ------------------------------------------------------------------------------
+
+"""Test the full signed poll, offline, cancellation and expiry paths."""
+
+import json
+import runpy
+import secrets
+from pathlib import Path
+
+import pytest
+
+fleet = runpy.run_path(str(Path("ha-config/desktop/custom_components/desktop_boot/fleet.py")))
+Computer = fleet["Computer"]
+mac = fleet["mac"]
+
+
+def test_signed_poll_and_command() -> None:
+    key = secrets.token_bytes(32)
+    pc = Computer()
+    boot = secrets.token_hex(16)
+
+    def poll(now: int, result: str = "") -> str:
+        nonce = secrets.token_hex(16)
+        raw = json.dumps(
+            dict(nonce=nonce, time=now, boot=boot, result=result, metrics={"cpu": 22, "uptime": 5})
+        )
+        proof = mac(key, "poll:" + raw)
+        assert pc.receive(key, "Windows", raw, "bad", now) == ""
+        response = pc.receive(key, "Windows", raw, proof, now)
+        assert not pc.receive(key, "Windows", raw, proof, now)
+        command, signature = response.split(":")
+        assert signature == mac(key, f"reply:{nonce}:{command}")
+        return str(command)
+
+    pc.wake("Windows", 100)
+    assert poll(120) == "none"
+    assert pc.duration == 20 and pc.result == "Windows online"
+    pc.request("restart", 121)
+    with pytest.raises(ValueError):
+        pc.request("shutdown", 122)
+    assert poll(135) == "restart"
+    assert poll(150) == "none"
+    assert poll(165, "cancelled") == "none"
+    assert pc.result == "restart cancelled"
+    pc.request("shutdown", 166)
+    assert poll(220) == "none"
+    assert pc.result == "shutdown unconfirmed"
+    assert not pc.online(300)
+    with pytest.raises(ValueError):
+        pc.request("restart", 300)
+    assert poll(310) == "none"
+    pc.request("shutdown", 311)
+    boot = secrets.token_hex(16)
+    assert poll(325) == "none"
+
+
+def test_unconfirmed_wake() -> None:
+    pc = Computer()
+    pc.wake("Windows", 100)
+    pc.tick(281)
+    assert pc.result == "Windows startup unconfirmed"
+    assert not pc.requested
+
+
+@pytest.mark.parametrize(("answer", "expected"), [(0, True), (1, False)])
+def test_local_confirmation(monkeypatch: pytest.MonkeyPatch, answer: int, expected: bool) -> None:
+    from unittest.mock import patch
+
+    folder = Path("ha-config/desktop")
+    monkeypatch.syspath_prepend(str(folder))
+    monkeypatch.syspath_prepend(str(folder / "custom_components/desktop_boot"))
+    monitor = runpy.run_path(str(folder / "monitor.py"))
+    with (
+        patch(
+            "subprocess.check_output",
+            side_effect=[
+                "3 1000 user seat0 123 user",
+                "User=1000\nType=wayland\nRemote=no\nIdleHint=no\nLockedHint=no",
+            ],
+        ),
+        patch.object(Path, "glob", return_value=[Path("wayland-0")]),
+        patch.object(Path, "is_socket", return_value=True),
+        patch("subprocess.run") as run,
+    ):
+        run.return_value.returncode = answer
+        assert monitor["approve"]("shutdown") is expected
+        assert "/usr/bin/kdialog" in run.call_args.args[0]
+        assert "--reuid=1000" in run.call_args.args[0]
+        assert "/usr/bin/systemctl" not in run.call_args.args[0]

@@ -32,11 +32,24 @@ from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.typing import ConfigType
 
+from .management import Management
 from .protocol import TTL, Queue
 
 DOMAIN = "desktop_boot"
 CONFIG_SCHEMA = vol.Schema(
-    {DOMAIN: {vol.Required("key"): vol.Match(r"^[0-9a-f]{64}$"), vol.Required("enabled"): bool}},
+    {
+        DOMAIN: {
+            vol.Required("key"): vol.Match(r"^[0-9a-f]{64}$"),
+            vol.Required("enabled"): bool,
+            **{
+                vol.Required(k + "_key"): vol.Match(r"^[0-9a-f]{64}$")
+                for k in ("linux", "windows", "second")
+            },
+            vol.Required("desktop_label"): str,
+            vol.Required("second_desktop_label"): str,
+            vol.Optional("phone"): str,
+        }
+    },
     extra=vol.ALLOW_EXTRA,
 )
 
@@ -49,21 +62,41 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     def status(value: str) -> None:
         hass.states.async_set("sensor.desktop_boot_request", value)
 
+    manager = Management(hass, config[DOMAIN], status)
+    manager.setup()
+
     def expire(request: Queue) -> None:
-        if request is queue:
+        if request is queue and (queue.switching or queue.issued):
             queue.expire()
             status(queue.status)
 
     async def start(call: ServiceCall) -> None:
         nonlocal queue
+        name = "second_desktop" if call.service == "start_second" else "desktop"
+        pc = manager.pcs[name]
+        if pc.online(int(time.time())) or not hass.states.is_state("switch." + name, "off"):
+            raise HomeAssistantError("Desktop is online or its status is unknown")
+        if name == "second_desktop":
+            pc.wake("Windows", int(time.time()))
+            manager.publish(name)
+            try:
+                await hass.services.async_call(
+                    "switch", "turn_on", {"entity_id": "switch." + name}, blocking=True
+                )
+            except Exception:
+                pc.requested = ""
+                pc.result = "Wake failed"
+                manager.publish(name)
+                raise
+            return
         if call.service == "start_windows" and not enabled:
             raise HomeAssistantError("Windows switching has not been enabled")
-        if not hass.states.is_state("switch.desktop", "off"):
-            raise HomeAssistantError("Desktop is online or its status is unknown")
         if queue.switching or (queue.issued and queue.windows and call.service == "start_windows"):
             raise HomeAssistantError("Windows request already pending")
         queue = Queue()
         queue.start(call.service == "start_windows", int(time.time()))
+        pc.wake("Windows" if queue.windows else "CachyOS", queue.issued)
+        manager.publish(name)
         hass.loop.call_later(TTL, expire, queue)
         status(queue.status)
         try:
@@ -73,6 +106,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         except Exception:
             queue.issued = 0
             queue.status = "Wake failed"
+            pc.requested = ""
+            pc.result = queue.status
+            manager.publish(name)
             status(queue.status)
             raise
 
@@ -84,6 +120,14 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             request.headers.get("X-Boot-Proof", ""),
             int(time.time()),
         )
+        if previous != queue.status and queue.status in (
+            "Windows switch failed",
+            "Returned to CachyOS",
+        ):
+            pc = manager.pcs["desktop"]
+            pc.requested = ""
+            pc.result = queue.status
+            manager.publish("desktop")
         if previous != queue.status:
             status(queue.status)
         return web.Response(text=result)
@@ -97,7 +141,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         local_only=True,
         allowed_methods=["POST"],
     )
-    for name in ("start_cachyos", "start_windows"):
+    for name in ("start_cachyos", "start_windows", "start_second"):
         hass.services.async_register(DOMAIN, name, start, schema=vol.Schema({}))
     status("Idle" if enabled else "Windows switching disabled")
     return True

@@ -1,7 +1,7 @@
 {
   "domain": "desktop_boot",
   "name": "Desktop boot request",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "dependencies": ["webhook", "switch"],
   "codeowners": [],
   "integration_type": "service",

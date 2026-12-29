@@ -36,31 +36,129 @@ views:
             icon: mdi:desktop-tower-monitor
           - type: markdown
             grid_options: {columns: full, rows: auto}
-            content: >-
-              {{ {'on': 'Responding to ping', 'off': 'No ping response'}.get(states('switch.desktop'), 'Checking connection') }}
-              · Boot request: {{ states('sensor.desktop_boot_request') }}
+            content: |-
+              **{{ states('sensor.desktop_connection') }}**{% if is_state('sensor.desktop_connection','Online') %} · {{ states('sensor.desktop_os') }} · {{ states('sensor.desktop_session') }}{% endif %}
+
+              {{ states('sensor.desktop_operation') }}
           - type: button
             name: Start CachyOS
             icon: mdi:linux
-            icon_height: 32px
+            icon_height: 28px
             grid_options: {columns: 6, rows: 2}
+            visibility:
+              - condition: state
+                entity: sensor.desktop_connection
+                state_not: Online
             tap_action:
               action: perform-action
               perform_action: desktop_boot.start_cachyos
-            hold_action:
-              action: none
+            hold_action: {action: none}
           - type: button
             name: Start Windows
             icon: mdi:microsoft-windows
-            icon_height: 32px
+            icon_height: 28px
             grid_options: {columns: 6, rows: 2}
+            visibility:
+              - condition: state
+                entity: sensor.desktop_connection
+                state_not: Online
             tap_action:
               action: perform-action
               perform_action: desktop_boot.start_windows
               confirmation:
-                text: Wake from shutdown and restart once into Windows? Sleep resumes the current OS.
-            hold_action:
-              action: none
+                text: Wake and restart once into Windows?
+            hold_action: {action: none}
+          - type: button
+            name: Shut down
+            icon: mdi:power
+            icon_height: 28px
+            grid_options: {columns: 6, rows: 2}
+            visibility:
+              - condition: state
+                entity: sensor.desktop_connection
+                state: Online
+            tap_action:
+              action: perform-action
+              perform_action: desktop_boot.power
+              data: {computer: desktop, action: shutdown}
+              confirmation:
+                text: Shut down this PC? Save all open work first.
+            hold_action: {action: none}
+          - type: button
+            name: Restart
+            icon: mdi:restart
+            icon_height: 28px
+            grid_options: {columns: 6, rows: 2}
+            visibility:
+              - condition: state
+                entity: sensor.desktop_connection
+                state: Online
+            tap_action:
+              action: perform-action
+              perform_action: desktop_boot.power
+              data: {computer: desktop, action: restart}
+              confirmation:
+                text: Restart this PC into its default OS?
+            hold_action: {action: none}
+          - type: button
+            name: Restart into Windows
+            icon: mdi:microsoft-windows
+            icon_height: 28px
+            grid_options: {columns: 12, rows: 2}
+            visibility:
+              - condition: state
+                entity: sensor.desktop_os
+                state: CachyOS
+            tap_action:
+              action: perform-action
+              perform_action: desktop_boot.power
+              data: {computer: desktop, action: windows}
+              confirmation:
+                text: Restart once into Windows?
+            hold_action: {action: none}
+          - type: button
+            name: Restart into CachyOS
+            icon: mdi:linux
+            icon_height: 28px
+            grid_options: {columns: 12, rows: 2}
+            visibility:
+              - condition: state
+                entity: sensor.desktop_os
+                state: Windows
+            tap_action:
+              action: perform-action
+              perform_action: desktop_boot.power
+              data: {computer: desktop, action: cachyos}
+              confirmation:
+                text: Restart into the default CachyOS entry?
+            hold_action: {action: none}
+          - type: markdown
+            visibility:
+              - condition: state
+                entity: sensor.desktop_connection
+                state: Online
+            content: |-
+              **CPU** {{ states('sensor.desktop_cpu') }}% · **RAM** {{ states('sensor.desktop_ram') }}% · **Free** {{ states('sensor.desktop_free') }} GB
+
+              **Uptime** {{ (states('sensor.desktop_uptime') | int(0) // 3600) }}h {{ (states('sensor.desktop_uptime') | int(0) % 3600 // 60) }}m
+          - type: button
+            name: Diagnostics
+            icon: mdi:chart-box-outline
+            icon_height: 28px
+            grid_options: {columns: 6, rows: 2}
+            tap_action:
+              action: navigate
+              navigation_path: /desktop-power/desktop
+            hold_action: {action: none}
+          - type: button
+            name: Ping history
+            icon: mdi:chart-timeline-variant
+            icon_height: 28px
+            grid_options: {columns: 6, rows: 2}
+            tap_action:
+              action: navigate
+              navigation_path: /history?entity_id=switch.desktop
+            hold_action: {action: none}
       - type: grid
         cards:
           - type: heading
@@ -69,30 +167,82 @@ views:
             icon: mdi:desktop-tower-monitor
           - type: markdown
             grid_options: {columns: full, rows: auto}
-            content: >-
-              {{ {'on': 'Responding to ping', 'off': 'No ping response'}.get(states('switch.second_desktop'), 'Checking connection') }}
+            content: |-
+              **{{ states('sensor.second_desktop_connection') }}**{% if is_state('sensor.second_desktop_connection','Online') %} · {{ states('sensor.second_desktop_os') }} · {{ states('sensor.second_desktop_session') }}{% endif %}
+
+              {{ states('sensor.second_desktop_operation') }}
           - type: button
             name: Start Windows
             icon: mdi:microsoft-windows
-            icon_height: 32px
-            grid_options: {columns: 6, rows: 2}
+            icon_height: 28px
+            grid_options: {columns: 12, rows: 2}
+            visibility:
+              - condition: state
+                entity: sensor.second_desktop_connection
+                state_not: Online
             tap_action:
               action: perform-action
-              perform_action: switch.turn_on
-              target:
-                entity_id: switch.second_desktop
-            hold_action:
-              action: none
+              perform_action: desktop_boot.start_second
+            hold_action: {action: none}
+          - type: button
+            name: Shut down
+            icon: mdi:power
+            icon_height: 28px
+            grid_options: {columns: 6, rows: 2}
+            visibility:
+              - condition: state
+                entity: sensor.second_desktop_connection
+                state: Online
+            tap_action:
+              action: perform-action
+              perform_action: desktop_boot.power
+              data: {computer: second_desktop, action: shutdown}
+              confirmation:
+                text: Shut down this PC? Save all open work first.
+            hold_action: {action: none}
+          - type: button
+            name: Restart
+            icon: mdi:restart
+            icon_height: 28px
+            grid_options: {columns: 6, rows: 2}
+            visibility:
+              - condition: state
+                entity: sensor.second_desktop_connection
+                state: Online
+            tap_action:
+              action: perform-action
+              perform_action: desktop_boot.power
+              data: {computer: second_desktop, action: restart}
+              confirmation:
+                text: Restart this PC into its default OS?
+            hold_action: {action: none}
+          - type: markdown
+            visibility:
+              - condition: state
+                entity: sensor.second_desktop_connection
+                state: Online
+            content: |-
+              **CPU** {{ states('sensor.second_desktop_cpu') }}% · **RAM** {{ states('sensor.second_desktop_ram') }}% · **Free** {{ states('sensor.second_desktop_free') }} GB
+
+              **Uptime** {{ (states('sensor.second_desktop_uptime') | int(0) // 3600) }}h {{ (states('sensor.second_desktop_uptime') | int(0) % 3600 // 60) }}m
+          - type: button
+            name: Diagnostics
+            icon: mdi:chart-box-outline
+            icon_height: 28px
+            grid_options: {columns: 6, rows: 2}
+            tap_action:
+              action: navigate
+              navigation_path: /desktop-power/second_desktop
+            hold_action: {action: none}
           - type: button
             name: Ping history
             icon: mdi:chart-timeline-variant
-            icon_height: 32px
+            icon_height: 28px
             grid_options: {columns: 6, rows: 2}
             tap_action:
               action: navigate
               navigation_path: /history?entity_id=switch.second_desktop
-            hold_action:
-              action: none
+            hold_action: {action: none}
       - type: grid
         column_span: 2
         cards:
@@ -105,3 +255,175 @@ views:
                 name: !secret desktop_label
               - entity: switch.second_desktop
                 name: !secret second_desktop_label
+  - type: sections
+    title: !secret desktop_label
+    subview: true
+    path: desktop
+    back_path: /desktop-power/power
+    max_columns: 2
+    sections:
+      - type: grid
+        cards:
+          - type: entities
+            title: Startup and connection
+            show_header_toggle: false
+            entities:
+              - entity: sensor.desktop_os
+                name: Operating system
+              - entity: sensor.desktop_session
+                name: Session
+              - entity: sensor.desktop_last_start
+                name: Last startup
+              - entity: sensor.desktop_last_seen
+                name: Last report
+              - entity: sensor.desktop_last_wake
+                name: Last wake request
+              - entity: sensor.desktop_wake_seconds
+                name: Wake to check-in
+              - entity: sensor.desktop_operation
+                name: Last operation
+              - entity: sensor.desktop_boot_request
+                name: Boot request
+      - type: grid
+        cards:
+          - type: entities
+            title: Hardware
+            show_header_toggle: false
+            entities:
+              - entity: sensor.desktop_cpu
+                name: CPU usage
+              - entity: sensor.desktop_cpu_temp
+                name: CPU temperature
+              - entity: sensor.desktop_ram
+                name: Memory
+              - entity: sensor.desktop_gpu
+                name: GPU usage
+              - entity: sensor.desktop_gpu_temp
+                name: GPU temperature
+              - entity: sensor.desktop_gpu_power
+                name: GPU power
+              - entity: sensor.desktop_disk
+                name: System disk
+              - entity: sensor.desktop_free
+                name: Space free
+              - entity: sensor.desktop_rx
+                name: Download
+              - entity: sensor.desktop_tx
+                name: Upload
+      - type: grid
+        cards:
+          - type: history-graph
+            title: Activity (24 hours)
+            hours_to_show: 24
+            entities:
+              - entity: sensor.desktop_cpu
+                name: CPU
+              - entity: sensor.desktop_gpu
+                name: GPU
+              - entity: sensor.desktop_ram
+                name: RAM
+      - type: grid
+        cards:
+          - type: history-graph
+            title: Temperature (24 hours)
+            hours_to_show: 24
+            entities:
+              - entity: sensor.desktop_cpu_temp
+                name: CPU
+              - entity: sensor.desktop_gpu_temp
+                name: GPU
+      - type: grid
+        cards:
+          - type: history-graph
+            title: Operations (24 hours)
+            hours_to_show: 24
+            entities:
+              - entity: sensor.desktop_operation
+                name: OPERATION
+              - entity: sensor.desktop_connection
+                name: CONNECTION
+  - type: sections
+    title: !secret second_desktop_label
+    subview: true
+    path: second_desktop
+    back_path: /desktop-power/power
+    max_columns: 2
+    sections:
+      - type: grid
+        cards:
+          - type: entities
+            title: Startup and connection
+            show_header_toggle: false
+            entities:
+              - entity: sensor.second_desktop_os
+                name: Operating system
+              - entity: sensor.second_desktop_session
+                name: Session
+              - entity: sensor.second_desktop_last_start
+                name: Last startup
+              - entity: sensor.second_desktop_last_seen
+                name: Last report
+              - entity: sensor.second_desktop_last_wake
+                name: Last wake request
+              - entity: sensor.second_desktop_wake_seconds
+                name: Wake to check-in
+              - entity: sensor.second_desktop_operation
+                name: Last operation
+      - type: grid
+        cards:
+          - type: entities
+            title: Hardware
+            show_header_toggle: false
+            entities:
+              - entity: sensor.second_desktop_cpu
+                name: CPU usage
+              - entity: sensor.second_desktop_cpu_temp
+                name: CPU temperature
+              - entity: sensor.second_desktop_ram
+                name: Memory
+              - entity: sensor.second_desktop_gpu
+                name: GPU usage
+              - entity: sensor.second_desktop_gpu_temp
+                name: GPU temperature
+              - entity: sensor.second_desktop_gpu_power
+                name: GPU power
+              - entity: sensor.second_desktop_disk
+                name: System disk
+              - entity: sensor.second_desktop_free
+                name: Space free
+              - entity: sensor.second_desktop_rx
+                name: Download
+              - entity: sensor.second_desktop_tx
+                name: Upload
+      - type: grid
+        cards:
+          - type: history-graph
+            title: Activity (24 hours)
+            hours_to_show: 24
+            entities:
+              - entity: sensor.second_desktop_cpu
+                name: CPU
+              - entity: sensor.second_desktop_gpu
+                name: GPU
+              - entity: sensor.second_desktop_ram
+                name: RAM
+      - type: grid
+        cards:
+          - type: history-graph
+            title: Temperature (24 hours)
+            hours_to_show: 24
+            entities:
+              - entity: sensor.second_desktop_cpu_temp
+                name: CPU
+              - entity: sensor.second_desktop_gpu_temp
+                name: GPU
+      - type: grid
+        cards:
+          - type: history-graph
+            title: Operations (24 hours)
+            hours_to_show: 24
+            entities:
+              - entity: sensor.second_desktop_operation
+                name: OPERATION
+              - entity: sensor.second_desktop_connection
+                name: CONNECTION

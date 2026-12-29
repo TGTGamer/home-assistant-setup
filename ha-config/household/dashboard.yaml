@@ -1,0 +1,207 @@
+# ------------------------------------------------------------------------------
+# File: ha-config/household/dashboard.yaml
+# Project: home-assistant-setup
+# Last modified: 2026-12-29
+#
+# Copyright 2026 TGTGamer - All Rights Reserved
+#
+# Licensed under the Fair Core License, Version 1.0, MIT Future License
+# (FCL-1.0-MIT); you may not use this file except in compliance with the
+# License in the LICENSE file at the root of this repository. Each version
+# becomes available under the MIT license on the second anniversary of the
+# date it is made available.
+#
+# You must not move, change, disable, or circumvent any license key
+# functionality in this software, or modify it to remove protected
+# functionality.
+#
+# Contributions are made under the TGTGamer Cooperation Commitment in
+# CONTRIBUTING.md, and everyone taking part follows CODE_OF_CONDUCT.md.
+#
+# DELETING THIS NOTICE AUTOMATICALLY VOIDS YOUR LICENSE
+# ------------------------------------------------------------------------------
+
+# Include files are generated locally from the hub registries.
+title: Household
+views:
+  - title: Overview
+    icon: mdi:home-outline
+    path: overview
+    type: sections
+    max_columns: 2
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading_style: title
+            heading: At home
+          - type: markdown
+            content: >-
+              **{{ states.person | selectattr('state','eq','home') | list | count }} home** ·
+              {{ states.light | selectattr('state','eq','on') | list | count }} lights on ·
+              {{ states.climate | selectattr('attributes.hvac_action','defined') | selectattr('attributes.hvac_action','eq','heating') | list | count }} heating
+          - !include household/weather.yaml
+          - type: heading
+            heading: People
+            tap_action: {action: navigate, navigation_path: /household-home/people}
+          - !include household/person1.yaml
+          - !include household/person2.yaml
+      - type: grid
+        cards:
+          - type: heading
+            heading_style: title
+            heading: Quick access
+          - type: button
+            name: Rooms
+            icon: mdi:home-variant-outline
+            grid_options: {columns: 6, rows: 2}
+            icon_height: 32px
+            tap_action: {action: navigate, navigation_path: /hacasa}
+          - type: button
+            name: 3D house
+            icon: mdi:floor-plan
+            grid_options: {columns: 6, rows: 2}
+            icon_height: 32px
+            tap_action: {action: navigate, navigation_path: /neonplan3d}
+          - type: button
+            name: Computers
+            icon: mdi:desktop-tower-monitor
+            grid_options: {columns: 6, rows: 2}
+            icon_height: 32px
+            tap_action: {action: navigate, navigation_path: /desktop-power/power}
+          - type: button
+            name: People
+            icon: mdi:account-group
+            grid_options: {columns: 6, rows: 2}
+            icon_height: 32px
+            tap_action: {action: navigate, navigation_path: /household-home/people}
+          - type: heading
+            heading: Computers
+          - type: tile
+            name: !secret desktop_label
+            entity: sensor.desktop_connection
+            icon: mdi:desktop-tower
+            tap_action: {action: navigate, navigation_path: /desktop-power/desktop}
+          - type: tile
+            name: !secret second_desktop_label
+            entity: sensor.second_desktop_connection
+            icon: mdi:desktop-tower
+            tap_action: {action: navigate, navigation_path: /desktop-power/second_desktop}
+          - type: heading
+            heading: System
+          - type: button
+            name: Energy
+            icon: mdi:lightning-bolt-outline
+            grid_options: {columns: 6, rows: 2}
+            icon_height: 28px
+            tap_action: {action: navigate, navigation_path: /energy}
+          - type: button
+            name: Administration
+            icon: mdi:cog-outline
+            grid_options: {columns: 6, rows: 2}
+            icon_height: 28px
+            tap_action: {action: navigate, navigation_path: /admin-tools}
+  - title: People
+    path: people
+    icon: mdi:account-group
+    type: sections
+    max_columns: 2
+    sections:
+      - type: grid
+        cards:
+          - !include household/person1.yaml
+          - !include household/battery1.yaml
+      - type: grid
+        cards:
+          - !include household/person2.yaml
+          - !include household/battery2.yaml
+      - type: grid
+        column_span: 2
+        cards:
+          - !include household/presence.yaml
+  - title: Lighting
+    icon: mdi:lightbulb-group-outline
+    path: lighting
+    type: sections
+    max_columns: 3
+    sections: !include household/lighting.yaml
+  - title: Climate
+    icon: mdi:thermostat
+    path: climate
+    type: sections
+    max_columns: 3
+    sections: !include household/climate.yaml
+  - title: Media
+    icon: mdi:music
+    path: media
+    type: sections
+    max_columns: 3
+    sections: !include household/media.yaml
+  - title: Security
+    icon: mdi:shield-home-outline
+    path: security
+    type: sections
+    max_columns: 2
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Doors, motion and alarms
+            heading_style: title
+          - type: markdown
+            content: |-
+              {% set sensors = states.binary_sensor | selectattr('attributes.device_class','defined') | selectattr('attributes.device_class','in',['door','window','opening','motion','smoke','gas','moisture','safety']) | list %}
+              {% for entity in sensors %}
+              **{{ entity.name }}** · {{ state_translated(entity.entity_id) }}
+              {% else %}
+              No door, motion or alarm sensors are configured.
+              {% endfor %}
+      - type: grid
+        cards:
+          - type: heading
+            heading: Access
+            heading_style: title
+          - type: markdown
+            content: |-
+              {% for entity in states.lock | list + states.alarm_control_panel | list %}
+              **{{ entity.name }}** · {{ state_translated(entity.entity_id) }}
+              {% else %}
+              No locks or security panels are configured.
+              {% endfor %}
+  - title: Maintenance
+    icon: mdi:wrench-outline
+    path: maintenance
+    type: sections
+    max_columns: 2
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Low batteries
+            heading_style: title
+          - type: markdown
+            content: |-
+              {% set batteries = namespace(count=0) %}
+              {% for entity in states.sensor if entity.attributes.get('device_class') == 'battery' and entity.state | float(101) <= 20 %}
+              **{{ entity.name }}** · {{ entity.state }}%
+              {% set batteries.count = batteries.count + 1 %}
+              {% endfor %}
+              {% if not batteries.count %}No reported batteries at or below 20%.{% endif %}
+          - !include household/health.yaml
+      - type: grid
+        cards:
+          - type: heading
+            heading: Available updates
+            heading_style: title
+          - type: markdown
+            content: |-
+              {% for entity in states.update if entity.state == 'on' %}
+              **{{ entity.name }}** · {{ entity.attributes.get('latest_version', '') }}
+              {% else %}
+              No updates reported.
+              {% endfor %}
+          - type: button
+            name: Review settings
+            icon: mdi:cog-outline
+            icon_height: 28px
+            tap_action: {action: navigate, navigation_path: /config/dashboard}
