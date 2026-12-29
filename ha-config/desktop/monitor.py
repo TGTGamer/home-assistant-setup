@@ -152,6 +152,18 @@ def approve(action: str) -> bool:
     return True
 
 
+def sunshine_running() -> bool:
+    conn = http.client.HTTPConnection("127.0.0.1", 47989, timeout=1)
+    try:
+        conn.request("GET", "/serverinfo")
+        reply = conn.getresponse()
+        return reply.status == 200 and b"SUNSHINE_SERVER_" in reply.read(8192)
+    except (OSError, http.client.HTTPException):
+        return False
+    finally:
+        conn.close()
+
+
 def poll(host: str, key: bytes, body: dict[str, object]) -> str:
     nonce = secrets.token_hex(16)
     raw = json.dumps(dict(body, time=int(time.time()), nonce=nonce), separators=(",", ":"))
@@ -187,6 +199,7 @@ def main() -> None:
         try:
             metrics, previous = sample(previous)
             body = {"boot": boot, "metrics": metrics, "active": bool(sessions()), "result": outcome}
+            body["sunshine"] = sunshine_running()
             if "--sample" in sys.argv:
                 print(metrics)
                 return

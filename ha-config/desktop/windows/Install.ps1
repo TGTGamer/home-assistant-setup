@@ -25,10 +25,31 @@
 $ErrorActionPreference = 'Stop'
 $folder = Join-Path $env:ProgramFiles 'Home Desktop Monitor'
 $task = 'Home Desktop Monitor'
-if (Test-Path $folder) { throw 'Existing installation detected. Remove it first.' }
+if (![Environment]::Is64BitProcess) { throw 'Use 64-bit Windows PowerShell.' }
+$privateFile = Join-Path $PSScriptRoot 'settings.json'
+if (Test-Path -LiteralPath "$folder/settings.bin") {
+    if (Test-Path -LiteralPath $privateFile) {
+        Add-Type -AssemblyName System.Security
+        $saved = [Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes("$folder/settings.bin"),$null,'LocalMachine')
+        $current = [Text.Encoding]::UTF8.GetString($saved) | ConvertFrom-Json
+        $incoming = Get-Content -LiteralPath $privateFile -Raw | ConvertFrom-Json
+        if ($current.client -ne $incoming.client -or $current.key -cne $incoming.key) {
+            throw 'Bundle does not match the installed PC. Nothing changed.'
+        }
+    }
+    & "$PSScriptRoot/Update.ps1"
+    if (Test-Path -LiteralPath $privateFile) { Remove-Item -LiteralPath $privateFile }
+    & "$PSScriptRoot/Streaming.ps1"
+    return
+}
+if (Test-Path $folder) { throw 'Incomplete installation. Check the existing monitor folder.' }
 if (Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue) { throw 'Task already exists.' }
 $settings = Get-Content -LiteralPath "$PSScriptRoot/settings.json" -Raw | ConvertFrom-Json
 if ($settings.key -notmatch '^[0-9a-f]{64}$' -or $settings.client -notin 'windows','second') { throw 'Invalid settings.' }
+if ($settings.adapter) {
+    $wired = Get-NetAdapter -Physical | Where-Object { ($_.MacAddress -replace '[:-]','') -eq $settings.adapter }
+    if (!$wired) { throw 'This setup belongs to a different Ethernet adapter. Check the bundle.' }
+}
 New-Item -ItemType Directory -Path $folder | Out-Null
 try {
     & "$env:SystemRoot\System32\icacls.exe" $folder /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' | Out-Null
@@ -51,3 +72,4 @@ try {
 }
 Remove-Item -LiteralPath "$PSScriptRoot/settings.json"
 Write-Host 'Monitor started. Check the Desktop dashboard for a Windows check-in.'
+& "$PSScriptRoot/Streaming.ps1"

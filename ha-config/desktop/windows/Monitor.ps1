@@ -136,6 +136,12 @@ $handler.UseProxy = $false
 $handler.AllowAutoRedirect = $false
 $http = [Net.Http.HttpClient]::new($handler)
 $http.Timeout = [TimeSpan]::FromSeconds(5)
+function Test-Sunshine {
+    try {
+        $info = $http.GetStringAsync('http://127.0.0.1:47989/serverinfo').GetAwaiter().GetResult()
+        return $info.Contains('SUNSHINE_SERVER_')
+    } catch { return $false }
+}
 $bootTime = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToUniversalTime()
 $boot = (Get-DesktopProof $bootTime.Ticks.ToString()).Substring(0,32)
 $result = ''
@@ -167,7 +173,7 @@ while ($true) {
         }
         $nonce=[guid]::NewGuid().ToString('N')
         $session = Get-DesktopSession
-        $body=@{boot=$boot;time=[DateTimeOffset]::UtcNow.ToUnixTimeSeconds();nonce=$nonce;metrics=$stats;active=($session.State -eq 'Unlocked');session=$session.State;result=$result}|ConvertTo-Json -Compress
+        $body=@{sunshine=(Test-Sunshine);boot=$boot;time=[DateTimeOffset]::UtcNow.ToUnixTimeSeconds();nonce=$nonce;metrics=$stats;active=($session.State -eq 'Unlocked');session=$session.State;result=$result}|ConvertTo-Json -Compress
         $request=[Net.Http.HttpRequestMessage]::new([Net.Http.HttpMethod]::Post,$settings.endpoint)
         $request.Content=[Net.Http.StringContent]::new($body)
         $request.Headers.Add('X-PC',[string]$settings.client)

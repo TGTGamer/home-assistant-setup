@@ -60,6 +60,7 @@ class Computer:
     metrics: dict[str, float] = field(default_factory=dict)
     active: bool = False
     session: str = "Unknown"
+    sunshine: bool | None = None
     pending: str = ""
     deadline: int = 0
     delivered: bool = False
@@ -136,6 +137,8 @@ class Computer:
                 self.session = label
             elif self.active:
                 self.session = "Session detected"
+        running = data.get("sunshine")
+        self.sunshine = running if isinstance(running, bool) else None
         self.metrics = metrics
         if self.requested:
             self.duration = now - self.wake_time

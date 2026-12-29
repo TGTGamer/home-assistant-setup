@@ -142,6 +142,24 @@ views:
 
               **Uptime** {{ (states('sensor.desktop_uptime') | int(0) // 3600) }}h {{ (states('sensor.desktop_uptime') | int(0) % 3600 // 60) }}m
           - type: button
+            name: Send Moonlight link to phone
+            icon: mdi:monitor-cellphone
+            icon_height: 26px
+            grid_options: {columns: 12, rows: 2}
+            visibility:
+              - condition: state
+                entity: sensor.desktop_sunshine
+                state: Running
+            tap_action:
+              action: perform-action
+              perform_action: !secret desktop_moonlight_notify
+              data:
+                title: !secret desktop_label
+                message: Open Moonlight and choose Desktop while connected to Tailscale.
+                data:
+                  clickAction: "app://com.limelight"
+            hold_action: {action: none}
+          - type: button
             name: Diagnostics
             icon: mdi:chart-box-outline
             icon_height: 28px
@@ -226,6 +244,24 @@ views:
 
               **Uptime** {{ (states('sensor.second_desktop_uptime') | int(0) // 3600) }}h {{ (states('sensor.second_desktop_uptime') | int(0) % 3600 // 60) }}m
           - type: button
+            name: Send Moonlight link to phone
+            icon: mdi:monitor-cellphone
+            icon_height: 26px
+            grid_options: {columns: 12, rows: 2}
+            visibility:
+              - condition: state
+                entity: sensor.second_desktop_sunshine
+                state: Running
+            tap_action:
+              action: perform-action
+              perform_action: !secret desktop_moonlight_notify
+              data:
+                title: !secret second_desktop_label
+                message: Open Moonlight and choose Desktop while connected to Tailscale.
+                data:
+                  clickAction: "app://com.limelight"
+            hold_action: {action: none}
+          - type: button
             name: Diagnostics
             icon: mdi:chart-box-outline
             icon_height: 28px
@@ -296,6 +332,8 @@ views:
                 name: Operating system
               - entity: sensor.desktop_session
                 name: Session
+              - entity: sensor.desktop_sunshine
+                name: Sunshine host
               - entity: sensor.desktop_last_start
                 name: Last startup
               - entity: sensor.desktop_uptime_hours
@@ -459,6 +497,8 @@ views:
                 name: Operating system
               - entity: sensor.second_desktop_session
                 name: Session
+              - entity: sensor.second_desktop_sunshine
+                name: Sunshine host
               - entity: sensor.second_desktop_last_start
                 name: Last startup
               - entity: sensor.second_desktop_uptime_hours

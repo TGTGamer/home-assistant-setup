@@ -34,6 +34,7 @@ $registered = Get-ScheduledTask -TaskName $task -TaskPath '\'
 if ($registered.Actions.Arguments -notlike "*$live*") { throw 'Unexpected task configuration.' }
 $source = Join-Path $PSScriptRoot 'Monitor.ps1'
 if ((Get-FileHash $live).Hash -eq (Get-FileHash $source).Hash) {
+    if ($registered.State -eq 'Ready') { Start-ScheduledTask -TaskName $task -TaskPath '\' }
     Write-Host 'Monitor is already up to date.'
     return
 }

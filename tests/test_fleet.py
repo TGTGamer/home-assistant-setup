@@ -116,7 +116,7 @@ def test_windows_session(session: str) -> None:
     key = secrets.token_bytes(32)
     boot = secrets.token_hex(16)
 
-    def report(now: int, **extra: str) -> None:
+    def report(now: int, **extra: str | bool) -> None:
         raw = json.dumps(
             dict(time=now, boot=boot, nonce=secrets.token_hex(16), metrics={}, **extra)
         )
@@ -124,10 +124,13 @@ def test_windows_session(session: str) -> None:
 
     report(100)
     assert pc.session == "Session detected"
-    report(115, session=session)
+    assert pc.sunshine is None
+    report(115, session=session, sunshine=True)
+    assert pc.sunshine is True
     assert pc.session == session
     pc.request("shutdown", 116)
-    report(130, session=session)
+    report(130, session=session, sunshine=False)
+    assert pc.sunshine is False
     report(175, session=session, result="timed out")
     assert pc.result == "shutdown timed out"
     assert not pc.pending

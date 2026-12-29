@@ -92,9 +92,11 @@ across Core restarts while outstanding requests are intentionally discarded.
 
 ### Updating existing Windows monitors
 
-Extract the trusted update into a private folder. Run Update.ps1 there
-as administrator alongside Monitor.ps1. This keeps settings.bin and the
-scheduled task, saves Monitor.ps1.previous, and restarts only the task.
+Extract the trusted bundle into a private folder. Run Setup.cmd and accept
+elevation. Both new installs and updates use
+the same launcher. This keeps settings.bin and the
+scheduled task, saves Monitor.ps1.previous on change and restarts the
+monitor task and Sunshine service.
 For a manual rollback, stop the task, copy the previous script over the
 current one under Program Files, and start the task again.
 
@@ -105,3 +107,30 @@ restart. An unlocked user must approve within 40 seconds. No response
 cancels the request. Disconnected, ambiguous or unknown sessions block
 power actions. Older agents report only session presence. Windows may
 still block shutdown if an application needs attention.
+
+### Streaming over Tailscale
+
+Set desktop_moonlight_notify in hub secrets to the intended mobile app
+notification action. The dashboard shortcut sends an Android notification
+that opens Moonlight. Each monitor checks the local Sunshine server info
+endpoint. Running means the host answers locally. Pairing and network
+reachability are independent.
+
+Use the encrypted archive specific to each PC. Include all Windows scripts
+and private settings.json. An optional adapter field contains the physical
+MAC without separators for a fresh install. Existing installs check the
+encrypted client and key. Extract privately, run Setup.cmd, then remove the
+extracted folder. Use a current WinGet and an authenticated Tailscale
+connection. Streaming.ps1 installs or upgrades both streaming packages and
+limits the standard Windows Sunshine program exceptions to Tailscale IPv4.
+A setup failure can leave the inbound guard enabled. Correct the reported
+problem and rerun Setup.cmd. Use the same setup for future host upgrades.
+The local admin UI is https://localhost:47990 on each host. Create a unique
+login there, then approve the PIN from a trusted Moonlight client.
+
+On CachyOS install sunshine and moonlight-qt. In the user Sunshine config,
+set capture to kms, upnp to disabled, address_family to ipv4 and
+origin_web_ui_allowed to pc. Require inbound firewall blocking outside the
+tailnet. Enable the sunshine user service for graphical login. The Linux
+service requires a graphical session. Add each host by its Tailscale IPv4
+in Moonlight and select Desktop. No router port forwarding is needed.

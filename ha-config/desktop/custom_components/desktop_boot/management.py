@@ -93,6 +93,8 @@ class Management:
             else "No response",
         )
         sensor("session", pc.session if online else None)
+        streaming = {True: "Running", False: "Stopped", None: "Unknown"}
+        sensor("sunshine", streaming[pc.sunshine] if online else None)
         sensor("operation", pc.result)
         sensor("wake_seconds", pc.duration, unit_of_measurement="s")
         for metric, unit in METRICS.items():
