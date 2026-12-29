@@ -1,15 +1,25 @@
-# Household dashboard
+# Rooms and Overview
 
-The existing dashboards remain available. Household provides quick links,
-people, lighting, climate, media, security and maintenance. Rooms opens
-HaCasa Nova. The 3D panel uses the hub's private NeonPlan data.
+Rooms opens HaCasa Nova for everyday controls. Overview keeps the existing
+household-home URL and focuses on weather, alerts, people and computer status.
+Climate, Security and Energy each have a sidebar dashboard. Older links to
+lighting, media, climate and security still work as subviews.
+
+The owner profile uses the custom panel path `hacasa` as its frontend core
+`default_panel`. The sidebar starts with Rooms, Overview and the 3D plan.
+The original home, lovelace, climate, security and energy panels are hidden
+only in that profile. Their URLs still work. Opening an explicit bookmark
+overrides the landing page. Choose an ordinary dashboard in the profile
+to reset the default, and use Edit sidebar to restore hidden entries.
 
 ## Rebuild
 
 1. Download HaCasa Nova v3.2.0 from damianeickhoff/HaCasa and put
    hacasa-nova.js in /config/www/hacasa-nova/. Download both JavaScript
    assets from djdevil/person-tracker-card v1.4.21 to
-   /config/www/person-tracker/. Verify the release checksums.
+   /config/www/person-tracker/. Verify the release checksums. Copy people-loader.js
+   alongside the two scripts. Replace the old direct tracker extra module
+   with the loader so the tracker can inherit the Lovelace base class.
 2. Extract Mastershort/neonplan3d v4.3.2 into
    /config/custom_components/neonplan3d/. Add the integration after
    restarting Core. Restore the private map from a hub backup or import
@@ -20,8 +30,8 @@ HaCasa Nova. The 3D panel uses the hub's private NeonPlan data.
    to bindings.py with a private destination directory as its argument.
    Copy the generated files to /config/household/. Never serve them under
    www or commit them. Run again after room or phone changes.
-4. Install dashboard.yaml as /config/household.yaml and merge the
-   configuration fragment into existing sections. Keep the desktop
+4. Install dashboard.yaml as /config/household.yaml and copy all three
+   view-*.yaml files to /config/. Merge the configuration fragment into existing sections. Keep the desktop
    configuration and the two local display labels. Run the Core check
    before restarting. Open Rooms to choose per-user appearance and photos.
 
@@ -39,3 +49,19 @@ street addresses, travel times and distance. The cards do not change
 location permissions. Only enable location tracking with consent.
 The Security view lists configured sensors. Empty sections do not indicate
 that the property is secured.
+
+
+## Data sources
+
+The generator expects two linked mobile devices, Hive heating, a local
+router, cloud connection status, the hub UPS, desktop reporting and the
+manual water meter helper. Check the entity roles before using it elsewhere.
+Water statistics start after the first positive cumulative reading. Hub
+and GPU power can overlap with other metering and are never summed as a
+household total.
+
+On the hub, upsplus 1.1.2 returns an integer firmware version. Core rejects
+that device registration. The local compatibility change in
+`custom_components/upsplus/device.py` wraps `UPSManager().sw_version` in
+`str(...)` for the device info field. Check this after integration updates.
+No battery thresholds or power automations are changed by this fix.

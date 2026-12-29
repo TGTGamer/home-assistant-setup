@@ -22,61 +22,62 @@
 # ------------------------------------------------------------------------------
 
 # Include files are generated locally from the hub registries.
-title: Household
+title: Overview
 views:
-  - title: Overview
-    icon: mdi:home-outline
+  - title: Today
     path: overview
+    icon: mdi:view-dashboard-outline
     type: sections
     max_columns: 2
     sections:
       - type: grid
         cards:
           - type: heading
+            heading: Today
             heading_style: title
-            heading: At home
-          - type: markdown
-            content: >-
-              **{{ states.person | selectattr('state','eq','home') | list | count }} home** ·
-              {{ states.light | selectattr('state','eq','on') | list | count }} lights on ·
-              {{ states.climate | selectattr('attributes.hvac_action','defined') | selectattr('attributes.hvac_action','eq','heating') | list | count }} heating
+            icon: mdi:weather-partly-cloudy
           - !include household/weather.yaml
           - type: heading
             heading: People
+            icon: mdi:account-group-outline
             tap_action: {action: navigate, navigation_path: /household-home/people}
-          - !include household/person1.yaml
-          - !include household/person2.yaml
+          - !include household/tile1.yaml
+          - !include household/tile2.yaml
       - type: grid
         cards:
           - type: heading
+            heading: Needs attention
             heading_style: title
-            heading: Quick access
-          - type: button
-            name: Rooms
-            icon: mdi:home-variant-outline
-            grid_options: {columns: 6, rows: 2}
-            icon_height: 32px
-            tap_action: {action: navigate, navigation_path: /hacasa}
-          - type: button
-            name: 3D house
-            icon: mdi:floor-plan
-            grid_options: {columns: 6, rows: 2}
-            icon_height: 32px
-            tap_action: {action: navigate, navigation_path: /neonplan3d}
-          - type: button
-            name: Computers
-            icon: mdi:desktop-tower-monitor
-            grid_options: {columns: 6, rows: 2}
-            icon_height: 32px
-            tap_action: {action: navigate, navigation_path: /desktop-power/power}
-          - type: button
-            name: People
-            icon: mdi:account-group
-            grid_options: {columns: 6, rows: 2}
-            icon_height: 32px
-            tap_action: {action: navigate, navigation_path: /household-home/people}
+            icon: mdi:bell-outline
+            tap_action: {action: navigate, navigation_path: /household-home/maintenance}
+          - type: markdown
+            content: |-
+              {% set issues = namespace(lines=[]) %}
+              {% for s in states.sensor if s.attributes.get('device_class') == 'battery' and s.state | float(101) <= 20 %}
+              {% set issues.lines = issues.lines + [s.name ~ ' at ' ~ s.state ~ '%'] %}
+              {% endfor %}
+              {% for s in states.binary_sensor if (s.attributes.get('device_class') == 'problem' and s.state == 'on') or (s.attributes.get('device_class') == 'connectivity' and s.state == 'off') %}
+              {% set issues.lines = issues.lines + [s.name ~ ' needs checking'] %}
+              {% endfor %}
+              {% for s in states.climate if not has_value(s.entity_id) %}
+              {% set issues.lines = issues.lines + [s.name ~ ' unavailable'] %}
+              {% endfor %}
+              {% set updates = states.update | selectattr('state','eq','on') | list | count %}
+              {% if updates %}{% set issues.lines = issues.lines + ['Updates available (' ~ updates ~ ')'] %}{% endif %}
+              {% for line in issues.lines[:5] %}
+              - {{ line }}
+              {% else %}
+              No low batteries, reported faults or pending updates.
+              {% endfor %}
+              {% if issues.lines | count > 5 %}Plus {{ issues.lines | count - 5 }} more{% endif %}
+          - type: heading
+            heading: Around the house
+            icon: mdi:home-analytics
+          - !include household/summary.yaml
           - type: heading
             heading: Computers
+            icon: mdi:desktop-tower-monitor
+            tap_action: {action: navigate, navigation_path: /desktop-power/power}
           - type: tile
             name: !secret desktop_label
             entity: sensor.desktop_connection
@@ -87,20 +88,6 @@ views:
             entity: sensor.second_desktop_connection
             icon: mdi:desktop-tower
             tap_action: {action: navigate, navigation_path: /desktop-power/second_desktop}
-          - type: heading
-            heading: System
-          - type: button
-            name: Energy
-            icon: mdi:lightning-bolt-outline
-            grid_options: {columns: 6, rows: 2}
-            icon_height: 28px
-            tap_action: {action: navigate, navigation_path: /energy}
-          - type: button
-            name: Administration
-            icon: mdi:cog-outline
-            grid_options: {columns: 6, rows: 2}
-            icon_height: 28px
-            tap_action: {action: navigate, navigation_path: /admin-tools}
   - title: People
     path: people
     icon: mdi:account-group
@@ -120,54 +107,35 @@ views:
         cards:
           - !include household/presence.yaml
   - title: Lighting
-    icon: mdi:lightbulb-group-outline
     path: lighting
-    type: sections
-    max_columns: 3
-    sections: !include household/lighting.yaml
-  - title: Climate
-    icon: mdi:thermostat
-    path: climate
-    type: sections
-    max_columns: 3
-    sections: !include household/climate.yaml
-  - title: Media
-    icon: mdi:music
-    path: media
-    type: sections
-    max_columns: 3
-    sections: !include household/media.yaml
-  - title: Security
-    icon: mdi:shield-home-outline
-    path: security
+    subview: true
     type: sections
     max_columns: 2
-    sections:
-      - type: grid
-        cards:
-          - type: heading
-            heading: Doors, motion and alarms
-            heading_style: title
-          - type: markdown
-            content: |-
-              {% set sensors = states.binary_sensor | selectattr('attributes.device_class','defined') | selectattr('attributes.device_class','in',['door','window','opening','motion','smoke','gas','moisture','safety']) | list %}
-              {% for entity in sensors %}
-              **{{ entity.name }}** · {{ state_translated(entity.entity_id) }}
-              {% else %}
-              No door, motion or alarm sensors are configured.
-              {% endfor %}
-      - type: grid
-        cards:
-          - type: heading
-            heading: Access
-            heading_style: title
-          - type: markdown
-            content: |-
-              {% for entity in states.lock | list + states.alarm_control_panel | list %}
-              **{{ entity.name }}** · {{ state_translated(entity.entity_id) }}
-              {% else %}
-              No locks or security panels are configured.
-              {% endfor %}
+    sections: !include household/lighting.yaml
+  - title: Media
+    path: media
+    subview: true
+    type: sections
+    max_columns: 2
+    sections: !include household/media.yaml
+  - title: Security
+    path: security
+    subview: true
+    type: sections
+    max_columns: 2
+    sections: !include household/security.yaml
+  - title: Climate
+    path: climate
+    subview: true
+    type: sections
+    max_columns: 2
+    sections: !include household/climate.yaml
+  - title: Energy
+    path: energy
+    subview: true
+    type: sections
+    max_columns: 2
+    sections: !include household/energy.yaml
   - title: Maintenance
     icon: mdi:wrench-outline
     path: maintenance

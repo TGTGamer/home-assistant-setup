@@ -24,7 +24,7 @@
 # Merge these entries into existing sections.
 frontend:
   extra_module_url:
-    - /local/person-tracker/person-tracker-card.js
+    - /local/person-tracker/people-loader.js
 panel_custom:
   - name: hacasa-nova
     url_path: hacasa
@@ -35,7 +35,25 @@ lovelace:
   dashboards:
     household-home:
       mode: yaml
-      title: Household
-      icon: mdi:home-outline
+      title: Overview
+      icon: mdi:view-dashboard-outline
       show_in_sidebar: true
       filename: household.yaml
+    home-climate:
+      mode: yaml
+      title: Climate
+      icon: mdi:thermostat
+      show_in_sidebar: true
+      filename: view-climate.yaml
+    home-security:
+      mode: yaml
+      title: Security
+      icon: mdi:shield-home-outline
+      show_in_sidebar: true
+      filename: view-security.yaml
+    home-energy:
+      mode: yaml
+      title: Energy
+      icon: mdi:lightning-bolt-outline
+      show_in_sidebar: true
+      filename: view-energy.yaml

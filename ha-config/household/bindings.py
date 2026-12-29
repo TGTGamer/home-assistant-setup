@@ -59,6 +59,16 @@ def generate(data: dict[str, Any], dest: Path) -> None:
             if e["device"] == tracker["device"] and e["id"].endswith("_battery_level")
         )
         save(
+            "tile" + str(n),
+            dict(
+                type="tile",
+                entity=person["id"],
+                show_entity_picture=True,
+                state_content=["state", "last_changed"],
+                tap_action=dict(action="navigate", navigation_path="/household-home/people"),
+            ),
+        )
+        save(
             "person" + str(n),
             dict(
                 type="custom:person-tracker-card",
@@ -90,14 +100,12 @@ def generate(data: dict[str, Any], dest: Path) -> None:
             grid_options=dict(columns="full", rows="auto"),
         ),
     )
-    for domain, view in (("light", "lighting"), ("climate", "climate"), ("media_player", "media")):
+    for domain, view in (("light", "lighting"), ("media_player", "media")):
         groups: dict[str, list[dict[str, Any]]] = {}
         for e in entities(domain):
             room = e["area"].replace("_", " ").title() or "Other devices"
             card: dict[str, Any] = dict(type="tile", entity=e["id"])
-            if domain == "climate":
-                card = dict(type="thermostat", entity=e["id"])
-            elif domain == "media_player":
+            if domain == "media_player":
                 card = dict(type="media-control", entity=e["id"])
             groups.setdefault(room, []).append(card)
         save(
@@ -119,6 +127,235 @@ def generate(data: dict[str, Any], dest: Path) -> None:
                 e["id"]
                 for e in items
                 if e["class"] in ("problem", "connectivity") and e["platform"] != "mobile_app"
+            ],
+        ),
+    )
+
+    def section(title: str, icon: str, *cards: dict[str, Any]) -> dict[str, Any]:
+        return dict(
+            type="grid",
+            cards=[
+                dict(type="heading", heading=title, heading_style="title", icon="mdi:" + icon),
+                *cards,
+            ],
+        )
+
+    def tile(entity: str, name: str, **kwargs: Any) -> dict[str, Any]:
+        return dict(type="tile", entity=entity, name=name, **kwargs)
+
+    def graph(title: str, series: list[dict[str, str]], hours: int = 24) -> dict[str, Any]:
+        return dict(
+            type="history-graph",
+            title=title,
+            entities=series,
+            hours_to_show=hours,
+            grid_options=dict(columns="full", rows="auto"),
+        )
+
+    def row(entity: str, name: str) -> dict[str, str]:
+        return dict(entity=entity, name=name)
+
+    def find(platform: str, kind: str) -> str:
+        return next(e["id"] for e in items if e["platform"] == platform and e["class"] == kind)
+
+    def note(content: str) -> dict[str, Any]:
+        return dict(type="markdown", content=content)
+
+    zones = sorted(entities("climate"), key=lambda e: e["area"])
+    temps = []
+    demand = []
+    controls = []
+    ids = {e["id"] for e in items}
+    for z in zones:
+        room = (
+            z["area"].replace("_", " ").title() or z["id"].split(".")[1].replace("_", " ").title()
+        )
+        base = z["id"].split(".")[1]
+        temp = f"sensor.{base}_current_temperature"
+        if temp in ids:
+            temps.append(row(temp, room))
+        state = f"binary_sensor.{base}_state"
+        if state in ids:
+            demand.append(row(state, room))
+        controls.append(
+            tile(
+                z["id"],
+                room,
+                state_content=["current_temperature", "temperature", "hvac_action"],
+                features=[{"type": "target-temperature"}],
+                grid_options=dict(columns="full", rows="auto"),
+            )
+        )
+    save(
+        "climate",
+        [
+            section("Heating zones", "thermostat", *controls),
+            section(
+                "Last 24 hours",
+                "chart-line",
+                tile(find("hive", "connectivity"), "Heating hub"),
+                *([graph("Room temperatures", temps)] if temps else []),
+                *([graph("Heating activity", demand)] if demand else []),
+                dict(
+                    type="entities",
+                    title="Thermostat batteries",
+                    show_header_toggle=False,
+                    entities=[
+                        row(e["id"], e["area"].replace("_", " ").title())
+                        for e in items
+                        if e["platform"] == "hive" and e["class"] == "battery"
+                    ],
+                ),
+            ),
+        ],
+    )
+    mains = find("template", "plug")
+    internet = find("upnp", "connectivity")
+    cloud = find("cloud", "connectivity")
+    power = "sensor.ups_supply_power"
+    battery_id = find("upsplus", "battery")
+    presence = [
+        dict(
+            type="tile",
+            entity=p["id"],
+            show_entity_picture=True,
+            state_content=["state", "last_changed"],
+        )
+        for p in persons
+    ]
+    physical = [
+        e["id"]
+        for e in items
+        if e["id"].startswith(("lock.", "alarm_control_panel."))
+        or (
+            e["id"].startswith("binary_sensor.")
+            and e["class"]
+            in ("door", "window", "motion", "opening", "smoke", "gas", "safety", "moisture")
+        )
+    ]
+    coverage = (
+        dict(type="entities", title="Entry and safety", entities=physical, show_header_toggle=False)
+        if physical
+        else note(
+            "**Presence only**\n\nNo door, motion, lock or alarm sensors are linked. "
+            "Phone presence cannot confirm the house is secure."
+        )
+    )
+    save(
+        "security",
+        [
+            section(
+                "Who’s home",
+                "account-group-outline",
+                *presence,
+                graph("Presence over 24 hours", [dict(entity=p["id"]) for p in persons]),
+                coverage,
+            ),
+            section(
+                "Monitoring availability",
+                "shield-check-outline",
+                tile(internet, "Internet"),
+                tile(cloud, "Cloud access"),
+                tile(mains, "Mains supply"),
+                tile(battery_id, "Backup battery"),
+                graph(
+                    "Connection history",
+                    [row(internet, "Internet"), row(cloud, "Cloud"), row(mains, "Mains")],
+                    48,
+                ),
+                dict(
+                    type="logbook",
+                    title="Arrivals and departures",
+                    hours_to_show=24,
+                    entities=[p["id"] for p in persons],
+                ),
+            ),
+        ],
+    )
+    gpu = "sensor.desktop_gpu_power"
+    meter = find("template", "water")
+    save(
+        "energy",
+        [
+            section(
+                "Measured power",
+                "lightning-bolt-outline",
+                tile(power, "Hub supply"),
+                tile(gpu, "Desktop GPU"),
+                graph(
+                    "Power draw over 24 hours", [row(power, "Hub supply"), row(gpu, "Desktop GPU")]
+                ),
+                note(
+                    "These readings cover the hub and graphics card only. "
+                    "Whole-home electricity and gas meters are not connected."
+                ),
+                graph("Backup battery", [row(battery_id, "Charge")]),
+            ),
+            section(
+                "Backup power",
+                "battery-charging-outline",
+                tile(mains, "Mains supply"),
+                tile(battery_id, "UPS charge"),
+                graph("Mains availability", [row(mains, "Mains")], 48),
+                dict(
+                    type="heading", heading="Water", heading_style="title", icon="mdi:water-outline"
+                ),
+                note(
+                    "{% if has_value('"
+                    + meter
+                    + "') %}**Meter reading** · {{ states('"
+                    + meter
+                    + "') }} m³{% else %}Enter the first cumulative reading in m³ "
+                    "to begin tracking water use.{% endif %}"
+                ),
+                tile(
+                    "input_number.water_meter_reading",
+                    "Record meter reading",
+                    grid_options=dict(columns="full", rows="auto"),
+                ),
+                dict(
+                    type="conditional",
+                    conditions=[
+                        dict(condition="state", entity=meter, state_not=["unavailable", "unknown"])
+                    ],
+                    card=dict(
+                        type="statistics-graph",
+                        entities=[meter],
+                        days_to_show=14,
+                        period="day",
+                        stat_types=["change"],
+                        chart_type="bar",
+                        title="Daily water use",
+                    ),
+                ),
+                dict(
+                    type="button",
+                    name="Meter history",
+                    icon="mdi:chart-bar",
+                    icon_height="24px",
+                    tap_action=dict(action="navigate", navigation_path="/energy"),
+                ),
+            ),
+        ],
+    )
+    save(
+        "summary",
+        dict(
+            type="entities",
+            show_header_toggle=False,
+            entities=[
+                dict(
+                    **row(entity, name),
+                    icon="mdi:" + icon,
+                    tap_action=dict(
+                        action="navigate", navigation_path="/home-" + view + "/overview"
+                    ),
+                )
+                for entity, name, icon, view in [
+                    (find("hive", "connectivity"), "Heating hub", "thermostat", "climate"),
+                    (internet, "Internet", "wan", "security"),
+                    (power, "Hub supply", "lightning-bolt-outline", "energy"),
+                ]
             ],
         ),
     )
