@@ -71,18 +71,11 @@ def generate(data: dict[str, Any], dest: Path) -> None:
         save(
             "person" + str(n),
             dict(
-                type="custom:person-tracker-card",
+                type="tile",
                 entity=person["id"],
-                layout="compact",
-                battery_sensor=battery,
-                show_geocoded_location=False,
-                show_distance=False,
-                show_travel_time=False,
-                show_watch_battery=False,
-                show_device_2_battery=False,
-                show_activity=False,
-                show_connection=False,
-                show_particles=False,
+                show_entity_picture=True,
+                state_content=["state", "last_changed"],
+                tap_action=dict(action="more-info"),
                 grid_options={"columns": "full", "rows": "auto"},
             ),
         )
@@ -223,24 +216,8 @@ def generate(data: dict[str, Any], dest: Path) -> None:
         )
         for p in persons
     ]
-    physical = [
-        e["id"]
-        for e in items
-        if e["id"].startswith(("lock.", "alarm_control_panel."))
-        or (
-            e["id"].startswith("binary_sensor.")
-            and e["class"]
-            in ("door", "window", "motion", "opening", "smoke", "gas", "safety", "moisture")
-        )
-    ]
-    coverage = (
-        dict(type="entities", title="Entry and safety", entities=physical, show_header_toggle=False)
-        if physical
-        else note(
-            "**Presence only**\n\nNo door, motion, lock or alarm sensors are linked. "
-            "Phone presence cannot confirm the house is secure."
-        )
-    )
+    # Resolve sensors at render time so reconnecting the alarm needs no rebuild.
+    coverage = note((Path(__file__).with_name("security.md")).read_text(encoding="utf-8").strip())
     save(
         "security",
         [
@@ -248,8 +225,8 @@ def generate(data: dict[str, Any], dest: Path) -> None:
                 "Who’s home",
                 "account-group-outline",
                 *presence,
-                graph("Presence over 24 hours", [dict(entity=p["id"]) for p in persons]),
                 coverage,
+                graph("Presence over 24 hours", [dict(entity=p["id"]) for p in persons]),
             ),
             section(
                 "Monitoring availability",

@@ -22,9 +22,6 @@
 # ------------------------------------------------------------------------------
 
 # Merge these entries into existing sections.
-frontend:
-  extra_module_url:
-    - /local/person-tracker/people-loader.js
 panel_custom:
   - name: hacasa-nova
     url_path: hacasa

@@ -15,11 +15,9 @@ to reset the default, and use Edit sidebar to restore hidden entries.
 ## Rebuild
 
 1. Download HaCasa Nova v3.2.0 from damianeickhoff/HaCasa and put
-   hacasa-nova.js in /config/www/hacasa-nova/. Download both JavaScript
-   assets from djdevil/person-tracker-card v1.4.21 to
-   /config/www/person-tracker/. Verify the release checksums. Copy people-loader.js
-   alongside the two scripts. Replace the old direct tracker extra module
-   with the loader so the tracker can inherit the Lovelace base class.
+   hacasa-nova.js in /config/www/hacasa-nova/. Verify the release checksum.
+   The People tab uses native person tiles and history cards. Remove the
+   old tracker loader from frontend extra modules when upgrading.
 2. Extract Mastershort/neonplan3d v4.3.2 into
    /config/custom_components/neonplan3d/. Add the integration after
    restarting Core. Restore the private map from a hub backup or import
@@ -47,8 +45,10 @@ tar -C "$output" -cf - . | ssh "$HA_SSH" 'mkdir -p /config/household && tar -C /
 The two person cards use existing phone assignments. The dashboard hides
 street addresses, travel times and distance. The cards do not change
 location permissions. Only enable location tracking with consent.
-The Security view lists configured sensors. Empty sections do not indicate
-that the property is secured.
+The Security view reads alarm and sensor states at render time. Reconnect
+SimpliSafe through Devices and services using the account owner's MFA.
+The view is read-only and does not store credentials or alarm codes. Empty sections
+do not indicate that the property is secured.
 
 
 ## Data sources

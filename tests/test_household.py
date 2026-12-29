@@ -25,51 +25,9 @@
 
 import json
 import runpy
-import shutil
-import subprocess
 from pathlib import Path
 
-import pytest
-
 DIRECTORY = Path("ha-config/household")
-
-
-def test_tracker_waits_for_lovelace(tmp_path: Path) -> None:
-    node = shutil.which("node")
-    if not node:
-        pytest.skip("Node required to test the frontend loader")
-    shutil.copy(DIRECTORY / "people-loader.js", tmp_path)
-    (tmp_path / "person-tracker-card.js").write_text(
-        "if (!globalThis.ready) throw Error('Lovelace not loaded');"
-        "globalThis.loaded = true; signalReady();"
-    )
-    subprocess.run(  # noqa: S603 - fixed script and locally resolved Node executable
-        [
-            node,
-            "--input-type=module",
-            "-e",
-            """
-            import assert from 'node:assert/strict';
-            let register;
-            const trackerReady = new Promise(resolve => globalThis.signalReady = resolve);
-            globalThis.customElements = {
-              get: () => undefined,
-              whenDefined: name => new Promise(resolve => {
-                if (name === 'ha-panel-lovelace') register = resolve;
-              })
-            };
-            await import('./people-loader.js');
-            assert.equal(globalThis.loaded, undefined);
-            globalThis.ready = true;
-            register();
-            await trackerReady;
-            assert.equal(globalThis.loaded, true);
-            """,
-        ],
-        cwd=tmp_path,
-        check=True,
-        timeout=10,
-    )
 
 
 def test_private_views(tmp_path: Path) -> None:
@@ -99,12 +57,16 @@ def test_private_views(tmp_path: Path) -> None:
     generate = runpy.run_path(str(DIRECTORY / "bindings.py"))["generate"]
     generate(dict(items=items, people=people), tmp_path)
     assert json.loads((tmp_path / "tile1.yaml").read_text())["type"] == "tile"
-    assert json.loads((tmp_path / "person2.yaml").read_text())["entity"] == "person.partner"
+    for index, person in enumerate(people, 1):
+        card = json.loads((tmp_path / f"person{index}.yaml").read_text())
+        assert card["type"] == "tile"
+        assert card["entity"] == person["id"]
+        assert card["tap_action"]["action"] == "more-info"
+        assert card["state_content"] == ["state", "last_changed"]
+        graph = json.loads((tmp_path / f"battery{index}.yaml").read_text())
+        assert graph["type"] == "history-graph"
     assert "target-temperature" in (tmp_path / "climate.yaml").read_text()
-    assert "Presence only" in (tmp_path / "security.yaml").read_text()
     assert "state_not" in (tmp_path / "energy.yaml").read_text()
-    items.append(item("binary_sensor.entry", "contact", "door"))
-    generate(dict(items=items, people=people), tmp_path)
     security = (tmp_path / "security.yaml").read_text()
-    assert "Presence only" not in security
-    assert "binary_sensor.entry" in security
+    assert "integration_entities('simplisafe')" in security
+    assert "states.alarm_control_panel" in security
