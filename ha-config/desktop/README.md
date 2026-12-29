@@ -134,3 +134,18 @@ origin_web_ui_allowed to pc. Require inbound firewall blocking outside the
 tailnet. Enable the sunshine user service for graphical login. The Linux
 service requires a graphical session. Add each host by its Tailscale IPv4
 in Moonlight and select Desktop. No router port forwarding is needed.
+
+### Devices and room cards
+
+On first startup the YAML integration imports a single Desktop management
+entry with no credentials in its data. Each computer has a stable device
+identifier and takes its initial area from the matching Wake-on-LAN switch.
+Subsequent moves use the device's area in Settings. The original wake
+switches belong to their own platform and retain their separate assignments.
+
+All existing desktop sensor IDs and units are retained for history and
+dashboard references. Temperature readings from computer components have
+no ambient temperature device class so they cannot bias room averages.
+To reproduce the room view for a profile, add connection, operating system,
+CPU usage and RAM usage for both devices to the room's sensor selection.
+HaCasa stores these choices per user.

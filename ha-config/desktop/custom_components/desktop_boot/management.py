@@ -32,6 +32,7 @@ from aiohttp import web
 from homeassistant.components import persistent_notification, webhook
 from homeassistant.core import HomeAssistant, ServiceCall, callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.util import dt as dt_util
@@ -54,6 +55,15 @@ class Management:
             "second": ("second_desktop", "Windows"),
         }
         self.previous = {}
+        self.readings = {}
+
+    @callback
+    def reading(self, name, suffix, value, **attrs):
+        key = f"{name}_{suffix}"
+        if key in self.readings and self.readings[key][0] == value:
+            return
+        self.readings[key] = (value, attrs)
+        async_dispatcher_send(self.hass, f"{DOMAIN}_{key}")
 
     def notify(self, name: str, text: str) -> None:
         title = self.config[name + "_label"]
@@ -79,9 +89,7 @@ class Management:
         online = pc.online(now)
 
         def sensor(suffix, value, **attrs):
-            states.async_set(
-                f"sensor.{name}_{suffix}", value if value is not None else "unavailable", attrs
-            )
+            self.reading(name, suffix, value, **attrs)
 
         sensor("os", pc.os if online else None)
         sensor(
@@ -116,7 +124,7 @@ class Management:
         ):
             sensor(
                 field,
-                dt_util.utc_from_timestamp(stamp).isoformat() if stamp else None,
+                dt_util.utc_from_timestamp(stamp) if stamp else None,
                 device_class="timestamp",
             )
         if self.previous.get(name) != pc.result:

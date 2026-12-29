@@ -28,6 +28,7 @@ import time
 import voluptuous as vol
 from aiohttp import web
 from homeassistant.components import webhook
+from homeassistant.config_entries import SOURCE_IMPORT, ConfigEntry
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.typing import ConfigType
@@ -60,9 +61,10 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     queue = Queue()
 
     def status(value: str) -> None:
-        hass.states.async_set("sensor.desktop_boot_request", value)
+        manager.reading("desktop", "boot_request", value)
 
     manager = Management(hass, config[DOMAIN], status)
+    hass.data[DOMAIN] = manager
     manager.setup()
 
     def expire(request: Queue) -> None:
@@ -144,4 +146,18 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     for name in ("start_cachyos", "start_windows", "start_second"):
         hass.services.async_register(DOMAIN, name, start, schema=vol.Schema({}))
     status("Idle" if enabled else "Windows switching disabled")
+    if not hass.config_entries.async_entries(DOMAIN):
+        hass.async_create_task(
+            hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_IMPORT}, data={})
+        )
     return True
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Attach the two monitored computers to a single registry entry."""
+    await hass.config_entries.async_forward_entry_setups(entry, ["sensor"])
+    return True
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    return await hass.config_entries.async_unload_platforms(entry, ["sensor"])
