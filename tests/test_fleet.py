@@ -143,7 +143,7 @@ def test_windows_session(session: str) -> None:
         ("shutdown", "", False),
         ("restart", "", False),
         ("windows", "Type=wayland\nRemote=no\nLockedHint=yes", True),
-        ("windows", "Type=wayland\nRemote=no\nIdleHint=yes", True),
+        ("windows", "Type=wayland\nRemote=no\nIdleHint=yes", False),
         ("windows", "Type=wayland\nRemote=yes", False),
         ("windows", "Type=tty\nRemote=no", False),
     ],
@@ -165,4 +165,67 @@ def test_unattended_switch(
         responses.append(extra)
     with patch("subprocess.check_output", side_effect=responses), patch("subprocess.run") as run:
         assert monitor["approve"](action) is expected
+        run.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("elapsed", "code", "activity", "expected"),
+    [
+        (60.1, 0, False, True),
+        (60.1, 1, False, False),
+        (60.1, 0, True, False),
+        (12, 0, False, False),
+        (72, 0, False, False),
+    ],
+)
+def test_countdown_guard(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    elapsed: float,
+    code: int,
+    activity: bool,
+    expected: bool,
+) -> None:
+    from unittest.mock import patch
+
+    folder = Path("ha-config/desktop")
+    monkeypatch.syspath_prepend(str(folder))
+    monkeypatch.syspath_prepend(str(folder / "custom_components/desktop_boot"))
+    monitor = runpy.run_path(str(folder / "monitor.py"))
+    guard = monitor["countdown"]
+    device = tmp_path / "event"
+    device.touch()
+    monkeypatch.setitem(guard.__globals__, "input_devices", lambda: {device})
+    with (
+        patch("select.poll") as watcher,
+        patch("time.clock_gettime", side_effect=[0, elapsed]),
+        patch("subprocess.Popen") as popen,
+    ):
+        dialog = popen.return_value.__enter__.return_value
+        dialog.poll.return_value = code
+        dialog.returncode = code
+        watcher.return_value.poll.return_value = activity
+        assert guard(["setpriv"]) is expected
+
+
+@pytest.mark.parametrize("changed", [True, False])
+def test_unlocked_switch(monkeypatch: pytest.MonkeyPatch, changed: bool) -> None:
+    from unittest.mock import Mock, patch
+
+    folder = Path("ha-config/desktop")
+    monkeypatch.syspath_prepend(str(folder))
+    monkeypatch.syspath_prepend(str(folder / "custom_components/desktop_boot"))
+    approve = runpy.run_path(str(folder / "monitor.py"))["approve"]
+    countdown = Mock(return_value=True)
+    monkeypatch.setitem(approve.__globals__, "countdown", countdown)
+    row = "3 1000 user seat0 123 user"
+    props = "User=1000\nType=wayland\nRemote=no\nIdleHint=yes\nLockedHint=no"
+    with (
+        patch("subprocess.check_output", side_effect=[row, props, "" if changed else row]),
+        patch.object(Path, "glob", return_value=[Path("wayland-0")]),
+        patch.object(Path, "is_socket", return_value=True),
+        patch("subprocess.run") as run,
+    ):
+        assert approve("windows") is not changed
+        assert "--reuid=1000" in countdown.call_args.args[0]
         run.assert_not_called()

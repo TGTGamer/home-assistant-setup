@@ -27,7 +27,9 @@ import contextlib
 import http.client
 import json
 import logging
+import os
 import secrets
+import select
 import shutil
 import subprocess
 import sys
@@ -92,8 +94,51 @@ def sessions() -> list[str]:
     return [row.split()[0] for row in rows.splitlines() if row.split()[5] not in background]
 
 
+def input_devices() -> set[Path]:
+    devices = set()
+    for path in Path("/dev/input").glob("event*"):
+        dev = path.stat().st_rdev
+        info = Path(f"/run/udev/data/c{os.major(dev)}:{os.minor(dev)}").read_text()
+        if any(
+            f"E:ID_INPUT_{kind}=1" in info
+            for kind in ("KEY", "KEYBOARD", "MOUSE", "TOUCHPAD", "TOUCHSCREEN", "TABLET")
+        ):
+            devices.add(path)
+    return devices
+
+
+def countdown(command: list[str]) -> bool:
+    # Poll for readiness only. Never read, grab or record any input events.
+    devices = input_devices()
+    if not devices:
+        return False
+    script = Path(__file__).with_name("countdown.py").read_text()
+    watcher = select.poll()
+    with contextlib.ExitStack() as stack:
+        for device in devices:
+            watcher.register(stack.enter_context(device.open("rb", buffering=0)), select.POLLIN)
+        start = time.clock_gettime(time.CLOCK_BOOTTIME)
+        with subprocess.Popen([*command, "/usr/bin/python3", "-I", "-c", script]) as dialog:  # noqa: S603
+            try:
+                while dialog.poll() is None:
+                    if watcher.poll(100) or time.clock_gettime(time.CLOCK_BOOTTIME) - start > 68:
+                        return False
+                elapsed = time.clock_gettime(time.CLOCK_BOOTTIME) - start
+                return (
+                    dialog.returncode == 0
+                    and 60 <= elapsed <= 68
+                    and devices == input_devices()
+                    and not watcher.poll(0)
+                )
+            finally:
+                if dialog.poll() is None:
+                    dialog.kill()
+
+
 def approve(action: str) -> bool:
-    for session in sessions():
+    initial = sessions()
+    prompt = None
+    for session in initial:
         props = dict(
             line.split("=", 1)
             for line in output(
@@ -112,7 +157,9 @@ def approve(action: str) -> bool:
                 "LockedHint",
             ).splitlines()
         )
-        if props.get("IdleHint") == "yes" or props.get("LockedHint") == "yes":
+        if props.get("LockedHint") == "yes" or (
+            action != "windows" and props.get("IdleHint") == "yes"
+        ):
             continue
         # An SSH terminal cannot answer a local KDE dialog. Still check every
         # graphical session before allowing a dashboard-requested OS change.
@@ -120,23 +167,33 @@ def approve(action: str) -> bool:
             continue
         if props.get("Remote") != "no" or props.get("Type") != "wayland":
             return False
+        if not props.get("User", "").isdigit():
+            return False
         uid = int(props["User"])
         runtime = f"/run/user/{uid}"
         sockets = [path.name for path in Path(runtime).glob("wayland-*") if path.is_socket()]
         if len(sockets) != 1 or not uid:
             return False
+        command = [
+            "/usr/bin/setpriv",
+            f"--reuid={uid}",
+            f"--regid={uid}",
+            "--init-groups",
+            "/usr/bin/env",
+            "-i",
+            f"XDG_RUNTIME_DIR={runtime}",
+            f"WAYLAND_DISPLAY={sockets[0]}",
+            f"DBUS_SESSION_BUS_ADDRESS=unix:path={runtime}/bus",
+            "QT_QPA_PLATFORM=wayland",
+        ]
+        if action == "windows":
+            if prompt is not None or props.get("LockedHint") != "no":
+                return False
+            prompt = command
+            continue
         result = subprocess.run(  # noqa: S603
             [
-                "/usr/bin/setpriv",
-                f"--reuid={uid}",
-                f"--regid={uid}",
-                "--init-groups",
-                "/usr/bin/env",
-                "-i",
-                f"XDG_RUNTIME_DIR={runtime}",
-                f"WAYLAND_DISPLAY={sockets[0]}",
-                f"DBUS_SESSION_BUS_ADDRESS=unix:path={runtime}/bus",
-                "QT_QPA_PLATFORM=wayland",
+                *command,
                 "/usr/bin/kdialog",
                 "--title",
                 "Home Assistant",
@@ -152,6 +209,8 @@ def approve(action: str) -> bool:
         )
         if result.returncode:
             return False
+    if prompt is not None:
+        return countdown(prompt) and sessions() == initial
     return True
 
 
@@ -215,6 +274,7 @@ def main() -> None:
                 outcome = "failed"
                 if not approve(action):
                     outcome = "cancelled"
+                    continue
                 elif action == "windows":
                     switch_windows()
                     outcome = "accepted"

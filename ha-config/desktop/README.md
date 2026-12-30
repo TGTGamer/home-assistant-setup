@@ -55,7 +55,7 @@ The standard wake switch remains available.
 
 ## Live management
 
-Install monitor.py, boot_client.py, protocol.py and fleet.py together under
+Install monitor.py, countdown.py, boot_client.py, protocol.py and fleet.py together under
 /etc/desktop-boot. Give the reporter the wired interface name in interface
 and the desktop_monitor_linux key in monitor.key. Keep this directory
 root-only. Enable desktop-monitor.service after the hub is ready. The
@@ -67,8 +67,12 @@ desktop_monitor_phone to a Companion App notify entity.
 
 The monitor advertises the OS only for 65 seconds after a signed report.
 A ping reply alone cannot enable management. Administrator actions expire
-after 40 seconds if not collected. An active KDE session must accept the
-local dialog. Locked or idle KDE sessions rely on the dashboard confirmation.
+after 40 seconds if not collected. A switch to Windows on an unlocked KDE
+desktop shows a 60-second countdown using python-pyqt6. Keyboard or pointer
+activity, Cancel, closing the dialog or a changed session aborts the switch.
+The monitor checks Linux input readiness without reading events. Locked
+or signed-out desktops rely on the dashboard confirmation. For ordinary
+shutdown and restart, active KDE sessions still require local approval.
 For a switch to Windows, SSH terminals and login-screen services do not
 require local approval. The restart disconnects SSH sessions.
 The monitor does not force applications closed. A restart follows the
