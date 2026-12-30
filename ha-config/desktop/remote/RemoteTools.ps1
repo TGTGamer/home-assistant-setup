@@ -97,6 +97,11 @@ try {
     Get-ScheduledTask -TaskName $taskName | Select-Object TaskName,State
     & $t3 service status
     if ($LASTEXITCODE) { throw 'Check T3 service status.' }
+    Write-Host 'Approve the Windows prompt to add the limited T3 boot task. No password is stored.'
+    $argsForBoot = '-NoProfile -ExecutionPolicy RemoteSigned -File "' + $PSScriptRoot + '\BootTask.ps1" -UserSid ' + $identity.User.Value
+    $boot = Start-Process "$PSHOME\powershell.exe" -ArgumentList $argsForBoot -Verb RunAs -PassThru -Wait
+    if ($boot.ExitCode) { throw 'Pre-login task failed. The T3 sign-in task is still installed.' }
+    Write-Host 'Pre-login task registered. Verify remote access on the next boot before signing in.'
     Write-Host 'Open TailRemote from the tray and check its Tailscale address. Run t3 connect to link your account.'
 } finally {
     Remove-Item -LiteralPath $work -Recurse -Force

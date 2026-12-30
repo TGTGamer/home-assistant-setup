@@ -175,7 +175,13 @@ screen control.
   Its optional Remote Unlock helper can interact with the sign-in screen
   and elevation prompts. Only select it on a trusted network. It also
   enables Tailscale unattended mode. Existing installations keep their
-  settings. T3 uses its per-user sign-in task.
+  settings. T3 keeps its per-user sign-in task. Setup also registers a
+  limited PreLogin boot task under the same account using S4U, with no
+  password stored. Network access and encrypted credentials can be
+  unavailable. Test before sign-in after a reboot. If only the local server
+  starts, disable the extra task ending in -PreLogin in Task Scheduler
+  and use the normal sign-in task on the next boot. The two launchers
+  share a lock. Signing in does not replace an already running server.
 - On Apple Silicon run Setup.command as the Mac user. Grant Screen
   Recording and Accessibility locally. T3 uses its per-user LaunchAgent.
 - On CachyOS enable tailremote-host.service in the user manager for KDE
