@@ -162,3 +162,26 @@ two wake-only switches, adds state-dependent button cards and shows connection
 status with uptime while online. Confirmations on room cards protect shutdown and
 OS changes. Keep profile settings on the hub and back up the profile before
 applying the layout. HaCasa stores these choices per user.
+
+### Remote desktop and T3
+
+The separate remote/ setup does not replace monitor settings, change a PIN
+or require either PC's private bundle. Connect Tailscale first. Stay in
+Tailscale mode and review which peers may reach the host before granting
+screen control.
+
+- On Windows x64 extract the folder and run Setup.cmd as the desktop user.
+  The signed TailRemote installer adds application firewall exceptions.
+  Its optional Remote Unlock helper can interact with the sign-in screen
+  and elevation prompts. Only select it on a trusted network. It also
+  enables Tailscale unattended mode. Existing installations keep their
+  settings. T3 uses its per-user sign-in task.
+- On Apple Silicon run Setup.command as the Mac user. Grant Screen
+  Recording and Accessibility locally. T3 uses its per-user LaunchAgent.
+- On CachyOS enable tailremote-host.service in the user manager for KDE
+  startup. Approve screen sharing in the portal. A signed-out KDE session
+  has no desktop to capture. The T3 user service can run with lingering.
+
+For a new T3 environment, run t3 connect and sign in on the intended account.
+Configure an AI provider separately. Verify service status with t3 service
+status. Avoid reinstalling or restarting a service during an active turn.

@@ -1,0 +1,103 @@
+# ------------------------------------------------------------------------------
+# File: ha-config/desktop/remote/RemoteTools.ps1
+# Project: home-assistant-setup
+# Last modified: 2026-12-30
+#
+# Copyright 2026 TGTGamer - All Rights Reserved
+#
+# Licensed under the Fair Core License, Version 1.0, MIT Future License
+# (FCL-1.0-MIT); you may not use this file except in compliance with the
+# License in the LICENSE file at the root of this repository. Each version
+# becomes available under the MIT license on the second anniversary of the
+# date it is made available.
+#
+# You must not move, change, disable, or circumvent any license key
+# functionality in this software, or modify it to remove protected
+# functionality.
+#
+# Contributions are made under the TGTGamer Cooperation Commitment in
+# CONTRIBUTING.md, and everyone taking part follows CODE_OF_CONDUCT.md.
+#
+# DELETING THIS NOTICE AUTOMATICALLY VOIDS YOUR LICENSE
+# ------------------------------------------------------------------------------
+
+# Run from the intended desktop account. Elevate only the vendor installer.
+$ErrorActionPreference = 'Stop'
+if ($env:PROCESSOR_ARCHITECTURE -ne 'AMD64') { throw 'Requires 64-bit Windows on x64.' }
+$identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+if ([Security.Principal.WindowsPrincipal]::new($identity).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+    throw 'Launch Setup.cmd normally, without Run as administrator.'
+}
+$vpn = Join-Path $env:ProgramFiles 'Tailscale\tailscale.exe'
+if (!(Test-Path $vpn) -or ((& $vpn status --json | ConvertFrom-Json).BackendState -ne 'Running')) {
+    throw 'Connect Tailscale on this PC first.'
+}
+$work = Join-Path $env:TEMP ([guid]::NewGuid().ToString())
+New-Item -ItemType Directory -Path $work | Out-Null
+function Get-CheckedRelease($url, $file, $expected) {
+    $output = Join-Path $work $file
+    Invoke-WebRequest -Uri $url -OutFile $output -UseBasicParsing
+    if ((Get-FileHash $output -Algorithm SHA256).Hash -ne $expected) { throw "Invalid checksum for $file" }
+    return $output
+}
+function Assert-TailSignature($path) {
+    $signature = Get-AuthenticodeSignature -FilePath $path
+    if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.GetNameInfo('SimpleName',$false) -ne 'Shanghai Resu Information Technology Co., Ltd.') {
+        throw 'TailRemote publisher verification failed.'
+    }
+}
+try {
+    $ProgressPreference = 'SilentlyContinue'
+    $app = Join-Path $env:ProgramFiles 'TailRemote\TailRemote.exe'
+    if (!(Test-Path $app)) {
+        $setup = Get-CheckedRelease 'https://github.com/LewisOrton/tailremote/releases/download/v2.5.1/TailRemote-2.5.1-windows-x64-setup.exe' 'TailRemoteSetup.exe' 'cdd37f9892731ba195e3f1e78f243975d6f8ba151c2f7bf2459f8a67679e4ddd'
+        Assert-TailSignature $setup
+        Write-Host 'TailRemote setup adds its Windows Firewall rules. Use Tailscale mode only.'
+        $options = @('/VERYSILENT','--open-panel')
+        $unlock = Read-Host 'Enable Remote Unlock and Tailscale unattended mode for remote Windows sign-in and UAC? [y/N]'
+        if ($unlock -eq 'y') {
+            $unattended = Start-Process $vpn -ArgumentList 'set','--unattended' -Verb RunAs -Wait -PassThru
+            if ($unattended.ExitCode) { throw 'Could not enable Tailscale unattended mode.' }
+            $options += '--remote-unlock'
+        }
+        $result = Start-Process $setup -ArgumentList $options -PassThru
+        $result.WaitForExit()
+        if ($result.ExitCode) { throw "TailRemote setup failed ($($result.ExitCode))." }
+    }
+    Assert-TailSignature $app
+    $startup = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+    if (!(Get-ItemProperty -Path $startup -Name TailRemote -ErrorAction SilentlyContinue)) {
+        New-ItemProperty -Path $startup -Name TailRemote -PropertyType String -Value ('"' + $app + '" --tray') | Out-Null
+    }
+    if (!(Get-Process -Name TailRemote -ErrorAction SilentlyContinue)) { Start-Process $app -ArgumentList '--tray' }
+    $bin = Join-Path $HOME '.local\bin'
+    $t3 = Join-Path $bin 't3.cmd'
+    if ($env:T3CODE_HOME -or $env:T3CODE_INSTALL_BIN_DIR) { throw 'Custom T3 paths detected. Review before installation.' }
+    if (!(Test-Path $t3)) {
+        $zip = Get-CheckedRelease 'https://github.com/pingdotgg/t3code/releases/download/v0.1.18/t3-0.1.18-win32-x64.zip' 'cli.zip' 'beb0551cc980ea54c04901d3f4266510efa307d27b03fd7f8048a7a41784d26e'
+        & "$env:SystemRoot\System32\tar.exe" -xf $zip -C $work
+        if ($LASTEXITCODE) { throw 'Cannot extract T3.' }
+        $versions = Join-Path $HOME '.t3\runtime\versions'
+        $runtime = Join-Path $versions '0.1.18'
+        if (Test-Path $runtime) { throw 'Existing T3 runtime found without a launcher. Review before continuing.' }
+        [void][IO.Directory]::CreateDirectory($versions)
+        Move-Item -LiteralPath "$work\t3-0.1.18-win32-x64" -Destination $runtime
+        & "$runtime\t3.exe" install
+        if ($LASTEXITCODE) { throw 'Cannot install T3.' }
+    }
+    $userPath = [Environment]::GetEnvironmentVariable('Path','User')
+    if (($userPath -split ';') -notcontains $bin) {
+        [Environment]::SetEnvironmentVariable('Path',((@($userPath,$bin) -ne '') -join ';'),'User')
+    }
+    $taskName = "t3code-$env:USERDOMAIN-$env:USERNAME"
+    if (!(Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue)) {
+        & $t3 service install
+        if ($LASTEXITCODE) { throw 'Cannot install T3 startup task.' }
+    }
+    Get-ScheduledTask -TaskName $taskName | Select-Object TaskName,State
+    & $t3 service status
+    if ($LASTEXITCODE) { throw 'Check T3 service status.' }
+    Write-Host 'Open TailRemote from the tray and check its Tailscale address. Run t3 connect to link your account.'
+} finally {
+    Remove-Item -LiteralPath $work -Recurse -Force
+}
