@@ -24,6 +24,7 @@
 """Native push sensors retain the original dashboard and recorder IDs."""
 
 from homeassistant.components.sensor import SensorEntity
+from homeassistant.const import EntityCategory
 from homeassistant.core import callback
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import entity_registry as er
@@ -92,6 +93,8 @@ class DesktopSensor(SensorEntity):
         self._attr_unique_id = key
         self._attr_device_info = device
         self._attr_name = title
+        if not key.endswith(("_uptime_hours", "_connection")):
+            self._attr_entity_category = EntityCategory.DIAGNOSTIC
         self._attr_icon = "mdi:" + icon
         attrs = manager.readings[key][1]
         self._attr_native_unit_of_measurement = attrs.get("unit_of_measurement")

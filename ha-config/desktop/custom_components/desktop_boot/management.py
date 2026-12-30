@@ -127,6 +127,7 @@ class Management:
                 dt_util.utc_from_timestamp(stamp) if stamp else None,
                 device_class="timestamp",
             )
+        async_dispatcher_send(self.hass, f"{DOMAIN}_{name}_controls")
         if self.previous.get(name) != pc.result:
             self.previous[name] = pc.result
             if pc.result.endswith(

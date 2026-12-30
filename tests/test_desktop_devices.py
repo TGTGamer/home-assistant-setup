@@ -27,10 +27,11 @@ import asyncio
 import re
 import runpy
 import sys
+import time
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
@@ -47,6 +48,9 @@ def test_pc_registry(monkeypatch: pytest.MonkeyPatch) -> None:
     for path, stub in {
         "homeassistant": MagicMock(),
         "homeassistant.components.sensor": SimpleNamespace(SensorEntity=object),
+        "homeassistant.const": MagicMock(),
+        "homeassistant.components.button": SimpleNamespace(ButtonEntity=object),
+        "homeassistant.exceptions": SimpleNamespace(HomeAssistantError=RuntimeError),
         "homeassistant.core": SimpleNamespace(callback=lambda f: f),
         "homeassistant.helpers": helpers,
         "homeassistant.helpers.device_registry": SimpleNamespace(DeviceInfo=SimpleNamespace),
@@ -79,3 +83,68 @@ def test_pc_registry(monkeypatch: pytest.MonkeyPatch) -> None:
         key = item._attr_unique_id
         pc = "second_desktop" if key.startswith("second_") else "desktop"
         assert device.name == labels[pc] and device.identifiers == {("desktop_boot", pc)}
+        assert hasattr(item, "_attr_entity_category") != key.endswith(
+            ("_uptime_hours", "_connection")
+        )
+
+    buttons = runpy.run_module("desktop_boot.button")
+    controls: list[Any] = []
+    asyncio.run(buttons["async_setup_entry"](hass, None, controls.extend))
+    assert len(controls) == 7
+    manager.config["enabled"] = True
+    computer = runpy.run_path(str(package / "fleet.py"))["Computer"]
+    manager.pcs = {name: computer() for name in labels}
+    hass.states = MagicMock()
+    hass.states.is_state.return_value = True
+    for button in controls:
+        button.hass = hass
+        assert button.available == button.action.startswith("start_")
+        with pytest.raises(RuntimeError):
+            button._context = None
+            asyncio.run(button.async_press())
+    for pc in manager.pcs.values():
+        pc.seen = int(time.time())
+        pc.os = "Windows"
+    assert {item.action for item in controls if item.available} == {"shutdown", "cachyos"}
+    manager.pcs["desktop"].os = "CachyOS"
+    assert {item.action for item in controls if item.available} == {"shutdown", "windows"}
+    hass.services = SimpleNamespace(async_call=AsyncMock())
+    context = SimpleNamespace(user_id="operator")
+    change = next(item for item in controls if item.action == "windows")
+    change._context = context
+    asyncio.run(change.async_press())
+    hass.services.async_call.assert_awaited_once_with(
+        "desktop_boot",
+        "power",
+        {"computer": "desktop", "action": "windows"},
+        blocking=True,
+        context=context,
+    )
+    manager.pcs["desktop"].pending = "shutdown"
+    assert not any(item.available for item in controls if item.pc_name == "desktop")
+
+
+def test_room_controls() -> None:
+    import json
+
+    configure = runpy.run_path("ha-config/desktop/room_controls.py")["configure"]
+    page = {"add": ["sensor.desktop_ram", "light.desk"]}
+    config: dict[str, Any] = {"pages": {"study": page}}
+    labels = {"desktop": "First PC", "second_desktop": "Second PC"}
+    configure(config, "study", labels)
+    saved = json.dumps(config)
+    configure(config, "study", labels)
+    assert json.dumps(config) == saved
+    assert "light.desk" in page["add"] and "sensor.desktop_ram" not in page["add"]
+    assert not any(key.startswith("sensor.") for key in page["add"])
+    for pc in labels:
+        status = config["cards"][f"tpl:once:{pc}_status"]
+        assert status["fields"]["entity"] == f"sensor.{pc}_connection"
+        assert "visEntity" not in status and "Offline" in status["once"]["state"]
+        assert f"sensor.{pc}_uptime" in status["once"]["label"]
+    for key, card in config["cards"].items():
+        if key.startswith("tpl:") and not key.endswith("_status"):
+            action = card["once"]
+            assert json.loads(action["data"])["entity_id"] == card["visEntity"]
+            if "start_" not in key:
+                assert action["confirm"]

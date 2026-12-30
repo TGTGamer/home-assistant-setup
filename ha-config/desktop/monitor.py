@@ -88,9 +88,8 @@ def sample(
 
 def sessions() -> list[str]:
     rows = output("/usr/bin/loginctl", "list-sessions", "--no-legend", "--no-pager")
-    return [
-        row.split()[0] for row in rows.splitlines() if row.split()[5] not in ("manager", "greeter")
-    ]
+    background = {"manager", "manager-early", "greeter", "background", "background-light"}
+    return [row.split()[0] for row in rows.splitlines() if row.split()[5] not in background]
 
 
 def approve(action: str) -> bool:
@@ -114,6 +113,10 @@ def approve(action: str) -> bool:
             ).splitlines()
         )
         if props.get("IdleHint") == "yes" or props.get("LockedHint") == "yes":
+            continue
+        # An SSH terminal cannot answer a local KDE dialog. Still check every
+        # graphical session before allowing a dashboard-requested OS change.
+        if action == "windows" and props.get("Remote") == "yes" and props.get("Type") == "tty":
             continue
         if props.get("Remote") != "no" or props.get("Type") != "wayland":
             return False

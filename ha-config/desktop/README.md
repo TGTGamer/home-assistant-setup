@@ -69,6 +69,8 @@ The monitor advertises the OS only for 65 seconds after a signed report.
 A ping reply alone cannot enable management. Administrator actions expire
 after 40 seconds if not collected. An active KDE session must accept the
 local dialog. Locked or idle KDE sessions rely on the dashboard confirmation.
+For a switch to Windows, SSH terminals and login-screen services do not
+require local approval. The restart disconnects SSH sessions.
 The monitor does not force applications closed. A restart follows the
 default loader entry unless the one-time Windows action is used.
 
@@ -146,6 +148,13 @@ switches belong to their own platform and retain their separate assignments.
 All existing desktop sensor IDs and units are retained for history and
 dashboard references. Temperature readings from computer components have
 no ambient temperature device class so they cannot bias room averages.
-To reproduce the room view for a profile, add connection, operating system,
-CPU usage and RAM usage for both devices to the room's sensor selection.
-HaCasa stores these choices per user.
+Connection and uptime in hours stay in the main sensor section. Other measurements
+are grouped under Diagnostics. The device buttons call the same guarded
+services used by the desktop dashboard and pass through the user context.
+
+For a personal HaCasa layout, room_controls.configure updates a copy of
+the profile settings with the area ID and private PC labels. It hides the
+two wake-only switches, adds state-dependent button cards and shows connection
+status with uptime while online. Confirmations on room cards protect shutdown and
+OS changes. Keep profile settings on the hub and back up the profile before
+applying the layout. HaCasa stores these choices per user.

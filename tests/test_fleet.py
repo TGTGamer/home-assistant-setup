@@ -134,3 +134,35 @@ def test_windows_session(session: str) -> None:
     report(175, session=session, result="timed out")
     assert pc.result == "shutdown timed out"
     assert not pc.pending
+
+
+@pytest.mark.parametrize(
+    ("action", "extra", "expected"),
+    [
+        ("windows", "", True),
+        ("shutdown", "", False),
+        ("restart", "", False),
+        ("windows", "Type=wayland\nRemote=no\nLockedHint=yes", True),
+        ("windows", "Type=wayland\nRemote=no\nIdleHint=yes", True),
+        ("windows", "Type=wayland\nRemote=yes", False),
+        ("windows", "Type=tty\nRemote=no", False),
+    ],
+)
+def test_unattended_switch(
+    monkeypatch: pytest.MonkeyPatch, action: str, extra: str, expected: bool
+) -> None:
+    from unittest.mock import patch
+
+    folder = Path("ha-config/desktop")
+    monkeypatch.syspath_prepend(str(folder))
+    monkeypatch.syspath_prepend(str(folder / "custom_components/desktop_boot"))
+    monitor = runpy.run_path(str(folder / "monitor.py"))
+    rows = "1 1000 user - 1 manager\n2 999 login - 2 manager-early\nc1 999 login seat0 3 greeter"
+    rows += "\n3 1000 user - 4 user"
+    responses = [rows, "Type=tty\nRemote=yes\nIdleHint=no\nLockedHint=no"]
+    if extra:
+        responses[0] += "\n4 1000 user seat0 5 user"
+        responses.append(extra)
+    with patch("subprocess.check_output", side_effect=responses), patch("subprocess.run") as run:
+        assert monitor["approve"](action) is expected
+        run.assert_not_called()
