@@ -14,15 +14,13 @@ to reset the default, and use Edit sidebar to restore hidden entries.
 
 ## Rebuild
 
-1. Download HaCasa Nova v3.2.0 from damianeickhoff/HaCasa and put
-   hacasa-nova.js in /config/www/hacasa-nova/. Verify the release checksum.
-   The People tab uses native person tiles and history cards. Remove the
-   old tracker loader from frontend extra modules when upgrading.
-2. Extract Mastershort/neonplan3d v4.3.2 into
-   /config/custom_components/neonplan3d/. Add the integration after
-   restarting Core. Restore the private map from a hub backup or import
-   a compatible plan in the editor. The repo deliberately contains no
-   building geometry, phone IDs, photos or occupant names.
+1. In Settings > Marketplace, download HaCasa Nova (damianeickhoff/HaCasa).
+   Keep the panel path and use the Marketplace module URL in configuration.yaml.
+   The People tab uses native tiles and history cards.
+2. In Marketplace, download NeonPlan 3D (Mastershort/neonplan3d). Restart
+   Core and add the integration only on a fresh install. Restore the private
+   map from a backup or import a compatible plan in the editor. The repo
+   deliberately contains no building geometry, phone IDs, photos or names.
 3. From /config/.storage on the hub, run jq with the private person and
    device registries and the registry.jq filter. Pipe the result via SSH
    to bindings.py with a private destination directory as its argument.
@@ -50,6 +48,19 @@ SimpliSafe through Devices and services using the account owner's MFA.
 The view is read-only and does not store credentials or alarm codes. Empty sections
 do not indicate that the property is secured.
 
+
+## Updates
+
+Overview > Maintenance links to the update queue and Marketplace. Use the
+queue to review each release, back up and install it. Reload the browser
+after a dashboard update and restart Core when an integration requests it.
+Keep automatic updates off for locally patched components. Check the UPS
+compatibility note below after any UPS update.
+
+The racing and flight cards ship with their integrations. The desktop
+integration and YAML dashboards come from this repository. Supervisor
+manages apps separately. Local app builds require a source update and
+rebuild until they move to a compatible app repository.
 
 ## Data sources
 

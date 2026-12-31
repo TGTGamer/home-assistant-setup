@@ -62,8 +62,11 @@ views:
               {% for s in states.climate if not has_value(s.entity_id) %}
               {% set issues.lines = issues.lines + [s.name ~ ' unavailable'] %}
               {% endfor %}
-              {% set updates = states.update | selectattr('state','eq','on') | list | count %}
-              {% if updates %}{% set issues.lines = issues.lines + ['Updates available (' ~ updates ~ ')'] %}{% endif %}
+              {% set updates = namespace(count=0) %}
+              {% for entity in states.update if entity.state == 'on' and (not entity.attributes.get('skipped_version') or entity.attributes.get('skipped_version') != entity.attributes.get('latest_version')) %}
+              {% set updates.count = updates.count + 1 %}
+              {% endfor %}
+              {% if updates.count %}{% set issues.lines = issues.lines + ['Updates available (' ~ updates.count ~ ')'] %}{% endif %}
               {% for line in issues.lines[:5] %}
               - {{ line }}
               {% else %}
@@ -163,11 +166,35 @@ views:
             heading_style: title
           - type: markdown
             content: |-
-              {% for entity in states.update if entity.state == 'on' %}
+              {% for entity in states.update if entity.state == 'on' and (not entity.attributes.get('skipped_version') or entity.attributes.get('skipped_version') != entity.attributes.get('latest_version')) %}
               **{{ entity.name }}** · {{ entity.attributes.get('latest_version', '') }}
               {% else %}
               No updates reported.
               {% endfor %}
+          - type: tile
+            entity: update.hacasa_nova
+            name: HaCasa Nova
+            state_content: [state, installed_version]
+            tap_action: {action: more-info}
+            icon_tap_action: {action: more-info}
+          - type: tile
+            entity: update.neonplan_3d
+            name: NeonPlan 3D
+            state_content: [state, installed_version]
+            tap_action: {action: more-info}
+            icon_tap_action: {action: more-info}
+          - type: button
+            name: Review updates
+            icon: mdi:package-up
+            icon_height: 28px
+            grid_options: {columns: 6, rows: 2}
+            tap_action: {action: navigate, navigation_path: /config/updates}
+          - type: button
+            name: Marketplace
+            icon: mdi:store-outline
+            icon_height: 28px
+            grid_options: {columns: 6, rows: 2}
+            tap_action: {action: navigate, navigation_path: /marketplace}
           - type: button
             name: Review settings
             icon: mdi:cog-outline

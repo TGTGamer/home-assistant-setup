@@ -27,7 +27,7 @@ panel_custom:
     url_path: hacasa
     sidebar_title: Rooms
     sidebar_icon: mdi:home-variant-outline
-    module_url: /local/hacasa-nova/hacasa-nova.js
+    module_url: /local/community/HaCasa/hacasa-nova.js
 lovelace:
   dashboards:
     household-home:
