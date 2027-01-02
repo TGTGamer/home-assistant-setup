@@ -136,7 +136,8 @@ def countdown(command: list[str], action: str) -> bool:
 
 
 def approve(action: str) -> bool:
-    timed = action in ("windows", "shutdown")
+    if action not in ("windows", "shutdown", "restart"):
+        return False
     initial = sessions()
     prompt = None
     for session in initial:
@@ -153,12 +154,10 @@ def approve(action: str) -> bool:
                 "-p",
                 "Remote",
                 "-p",
-                "IdleHint",
-                "-p",
                 "LockedHint",
             ).splitlines()
         )
-        if props.get("LockedHint") == "yes" or (not timed and props.get("IdleHint") == "yes"):
+        if props.get("LockedHint") == "yes":
             continue
         # An SSH terminal cannot answer a local KDE dialog. Still check every
         # graphical session before allowing a dashboard-requested OS change.
@@ -185,29 +184,9 @@ def approve(action: str) -> bool:
             f"DBUS_SESSION_BUS_ADDRESS=unix:path={runtime}/bus",
             "QT_QPA_PLATFORM=wayland",
         ]
-        if timed:
-            if prompt is not None or props.get("LockedHint") != "no":
-                return False
-            prompt = command
-            continue
-        result = subprocess.run(  # noqa: S603
-            [
-                *command,
-                "/usr/bin/kdialog",
-                "--title",
-                "Home Assistant",
-                "--warningyesno",
-                f"Allow remote power action ({action}) now? Save your work first.",
-                "--yes-label",
-                "Allow",
-                "--no-label",
-                "Cancel",
-            ],
-            timeout=45,
-            check=False,
-        )
-        if result.returncode:
+        if prompt is not None or props.get("LockedHint") != "no":
             return False
+        prompt = command
     if prompt is not None:
         return countdown(prompt, action) and sessions() == initial
     return True

@@ -32,7 +32,11 @@ from PyQt6.QtWidgets import QApplication, QDialog, QLabel, QPushButton, QVBoxLay
 
 
 def show_countdown(action: str) -> bool:
-    heading = {"windows": "Restarting into Windows", "shutdown": "Shutting down"}[action]
+    heading = {
+        "windows": "Restarting into Windows",
+        "shutdown": "Shutting down",
+        "restart": "Restarting",
+    }[action]
     app = QApplication([])
     dialog = QDialog()
     dialog.setWindowTitle("Home Assistant")

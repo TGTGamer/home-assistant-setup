@@ -83,33 +83,6 @@ def test_unconfirmed_wake() -> None:
     assert not pc.requested
 
 
-@pytest.mark.parametrize(("answer", "expected"), [(0, True), (1, False)])
-def test_local_confirmation(monkeypatch: pytest.MonkeyPatch, answer: int, expected: bool) -> None:
-    from unittest.mock import patch
-
-    folder = Path("ha-config/desktop")
-    monkeypatch.syspath_prepend(str(folder))
-    monkeypatch.syspath_prepend(str(folder / "custom_components/desktop_boot"))
-    monitor = runpy.run_path(str(folder / "monitor.py"))
-    with (
-        patch(
-            "subprocess.check_output",
-            side_effect=[
-                "3 1000 user seat0 123 user",
-                "User=1000\nType=wayland\nRemote=no\nIdleHint=no\nLockedHint=no",
-            ],
-        ),
-        patch.object(Path, "glob", return_value=[Path("wayland-0")]),
-        patch.object(Path, "is_socket", return_value=True),
-        patch("subprocess.run") as run,
-    ):
-        run.return_value.returncode = answer
-        assert monitor["approve"]("restart") is expected
-        assert "/usr/bin/kdialog" in run.call_args.args[0]
-        assert "--reuid=1000" in run.call_args.args[0]
-        assert "/usr/bin/systemctl" not in run.call_args.args[0]
-
-
 @pytest.mark.parametrize("session", ["Locked", "Unlocked", "Signed out", "Unknown", "Disconnected"])
 def test_windows_session(session: str) -> None:
     pc = Computer()
@@ -142,6 +115,7 @@ def test_windows_session(session: str) -> None:
         ("windows", "", True),
         ("shutdown", "", False),
         ("restart", "", False),
+        ("invalid", "", False),
         ("windows", "Type=wayland\nRemote=no\nLockedHint=yes", True),
         ("windows", "Type=wayland\nRemote=no\nIdleHint=yes", False),
         ("windows", "Type=wayland\nRemote=yes", False),
@@ -210,7 +184,7 @@ def test_countdown_guard(
 
 
 @pytest.mark.parametrize("changed", [True, False])
-@pytest.mark.parametrize("action", ["shutdown", "windows"])
+@pytest.mark.parametrize("action", ["shutdown", "restart", "windows"])
 @pytest.mark.parametrize("idle", ["yes", "no"])
 @pytest.mark.parametrize("completed", [True, False])
 def test_unlocked_countdown(
