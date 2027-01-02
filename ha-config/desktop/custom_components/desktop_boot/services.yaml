@@ -27,3 +27,20 @@ start_cachyos:
 start_windows:
   name: Start Windows
   description: Request one Windows boot within two minutes and wake the desktop.
+start_second:
+  name: Start second PC
+  description: Wake the second Windows PC and wait for a signed check-in.
+power:
+  name: Desktop power
+  description: Request a single power action from a recently authenticated desktop.
+  fields:
+    computer:
+      required: true
+      selector:
+        select:
+          options: [desktop, second_desktop]
+    action:
+      required: true
+      selector:
+        select:
+          options: [shutdown, restart, windows, cachyos]

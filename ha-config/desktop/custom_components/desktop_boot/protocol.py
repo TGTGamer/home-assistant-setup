@@ -37,6 +37,23 @@ def sign(key: bytes, message: str) -> str:
 @dataclass
 class Queue:
     issued: int = 0
+    windows: bool = True
+    status: str = "Idle"
+    switching: str = ""
+
+    def start(self, windows: bool, now: int) -> None:
+        self.issued = now
+        self.windows = windows
+        self.switching = ""
+        self.status = "Waking for Windows" if windows else "Waking CachyOS"
+
+    def expire(self) -> None:
+        if self.issued:
+            self.issued = 0
+            self.status = "Startup not confirmed"
+        if self.switching:
+            self.switching = ""
+            self.status = "Windows startup unconfirmed"
 
     def claim(self, key: bytes, message: str, proof: str, now: int) -> str:
         if (
@@ -47,6 +64,10 @@ class Queue:
             return ""
         if message.startswith("probe:"):
             return sign(key, "ready:" + message)
+        if self.switching and message == "failed:" + self.switching:
+            self.switching = ""
+            self.status = "Windows switch failed"
+            return ""
         action, _, rest = message.partition(":")
         timestamp, _, nonce = rest.partition(":")
         if len(nonce) != 32 or not nonce.isascii():
@@ -54,7 +75,17 @@ class Queue:
         if not timestamp.isdecimal() or len(timestamp) > 12 or action != "claim":
             return ""
         boot = int(timestamp)
+        if self.switching and message != self.switching:
+            if int(self.switching.split(":")[1]) < boot <= now:
+                self.status = "Returned to CachyOS"
+                self.switching = ""
+            return ""
         if not self.issued or not self.issued < boot <= now or now - self.issued > TTL:
             return ""
         self.issued = 0
+        if not self.windows:
+            self.status = "CachyOS started"
+            return ""
+        self.switching = message
+        self.status = "Switching to Windows"
         return sign(key, "windows:" + message)

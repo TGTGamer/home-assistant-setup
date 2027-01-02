@@ -1,7 +1,9 @@
 {
   "domain": "desktop_boot",
-  "name": "Desktop boot request",
-  "version": "1.0.0",
+  "name": "Desktop management",
+  "version": "1.4.0",
+  "config_flow": true,
+  "single_config_entry": true,
   "dependencies": ["webhook", "switch"],
   "codeowners": [],
   "integration_type": "service",

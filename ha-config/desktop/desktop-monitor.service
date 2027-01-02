@@ -1,5 +1,5 @@
 # ------------------------------------------------------------------------------
-# File: ha-config/desktop/second-card.yaml
+# File: ha-config/desktop/desktop-monitor.service
 # Project: home-assistant-setup
 # Last modified: 2026-12-28
 #
@@ -20,15 +20,19 @@
 #
 # DELETING THIS NOTICE AUTOMATICALLY VOIDS YOUR LICENSE
 # ------------------------------------------------------------------------------
+[Unit]
+Description=Report desktop status and check for confirmed power requests
+After=network.target desktop-boot.service systemd-user-sessions.service
 
-# Append to the dashboard view's cards. The second PC defaults to Windows.
-type: button
-name: Start second PC (Windows)
-icon: mdi:microsoft-windows
-tap_action:
-  action: perform-action
-  perform_action: switch.turn_on
-  target:
-    entity_id: switch.second_desktop
-hold_action:
-  action: none
+[Service]
+ExecStart=/usr/bin/python3 -Es /etc/desktop-boot/monitor.py
+Restart=on-failure
+RestartSec=20
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=read-only
+ProtectSystem=full
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

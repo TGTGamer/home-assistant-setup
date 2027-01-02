@@ -1,0 +1,231 @@
+# ------------------------------------------------------------------------------
+# File: ha-config/household/dashboard.yaml
+# Project: home-assistant-setup
+# Last modified: 2026-12-29
+#
+# Copyright 2026 TGTGamer - All Rights Reserved
+#
+# Licensed under the Fair Core License, Version 1.0, MIT Future License
+# (FCL-1.0-MIT); you may not use this file except in compliance with the
+# License in the LICENSE file at the root of this repository. Each version
+# becomes available under the MIT license on the second anniversary of the
+# date it is made available.
+#
+# You must not move, change, disable, or circumvent any license key
+# functionality in this software, or modify it to remove protected
+# functionality.
+#
+# Contributions are made under the TGTGamer Cooperation Commitment in
+# CONTRIBUTING.md, and everyone taking part follows CODE_OF_CONDUCT.md.
+#
+# DELETING THIS NOTICE AUTOMATICALLY VOIDS YOUR LICENSE
+# ------------------------------------------------------------------------------
+
+# Include files are generated locally from the hub registries.
+title: Overview
+views:
+  - title: Today
+    path: overview
+    icon: mdi:view-dashboard-outline
+    type: sections
+    max_columns: 2
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Today
+            heading_style: title
+            icon: mdi:weather-partly-cloudy
+          - !include household/weather.yaml
+          - type: heading
+            heading: People
+            icon: mdi:account-group-outline
+            tap_action: {action: navigate, navigation_path: /household-home/people}
+          - !include household/tile1.yaml
+          - !include household/tile2.yaml
+      - type: grid
+        cards:
+          - type: heading
+            heading: Needs attention
+            heading_style: title
+            icon: mdi:bell-outline
+            tap_action: {action: navigate, navigation_path: /household-home/maintenance}
+          - type: markdown
+            content: |-
+              {% set issues = namespace(lines=[]) %}
+              {% set notes = integration_entities('battery_notes') %}
+              {% set managed = expand(notes) | selectattr('domain','eq','sensor')
+                 | selectattr('attributes.battery_low','defined') | map(attribute='entity_id')
+                 | map('device_id') | reject('none') | list %}
+              {% for s in states.sensor if s.attributes.get('device_class') == 'battery'
+                  and is_number(s.state) and (
+                    (s.entity_id in notes and s.attributes.get('battery_low') == true)
+                    or (s.entity_id not in notes and device_id(s.entity_id) not in managed
+                        and s.state | float <= 20)) %}
+              {% set issues.lines = issues.lines + [s.name ~ ' at ' ~ s.state ~ '%'] %}
+              {% endfor %}
+              {% for alarm in expand(notes) if alarm.domain == 'binary_sensor'
+                  and alarm.attributes.get('device_class') == 'battery' and alarm.state == 'on'
+                  and device_id(alarm.entity_id) not in managed %}
+              {% set name = device_attr(alarm.entity_id, 'name_by_user') or device_attr(alarm.entity_id, 'name') or alarm.name %}
+              {% set issues.lines = issues.lines + [name ~ ' battery low'] %}
+              {% endfor %}
+              {% for s in states.binary_sensor if (s.attributes.get('device_class') == 'problem' and s.state == 'on') or (s.attributes.get('device_class') == 'connectivity' and s.state == 'off') %}
+              {% set issues.lines = issues.lines + [s.name ~ ' needs checking'] %}
+              {% endfor %}
+              {% for s in states.climate if not has_value(s.entity_id) %}
+              {% set issues.lines = issues.lines + [s.name ~ ' unavailable'] %}
+              {% endfor %}
+              {% set updates = namespace(count=0) %}
+              {% for entity in states.update if entity.state == 'on' and (not entity.attributes.get('skipped_version') or entity.attributes.get('skipped_version') != entity.attributes.get('latest_version')) %}
+              {% set updates.count = updates.count + 1 %}
+              {% endfor %}
+              {% if updates.count %}{% set issues.lines = issues.lines + ['Updates available (' ~ updates.count ~ ')'] %}{% endif %}
+              {% for line in issues.lines[:5] %}
+              - {{ line }}
+              {% else %}
+              No low batteries, reported faults or pending updates.
+              {% endfor %}
+              {% if issues.lines | count > 5 %}Plus {{ issues.lines | count - 5 }} more{% endif %}
+          - type: heading
+            heading: Around the house
+            icon: mdi:home-analytics
+          - !include household/summary.yaml
+          - type: heading
+            heading: Computers
+            icon: mdi:desktop-tower-monitor
+            tap_action: {action: navigate, navigation_path: /desktop-power/power}
+          - type: tile
+            name: !secret desktop_label
+            entity: sensor.desktop_connection
+            icon: mdi:desktop-tower
+            tap_action: {action: navigate, navigation_path: /desktop-power/desktop}
+          - type: tile
+            name: !secret second_desktop_label
+            entity: sensor.second_desktop_connection
+            icon: mdi:desktop-tower
+            tap_action: {action: navigate, navigation_path: /desktop-power/second_desktop}
+  - title: People
+    path: people
+    icon: mdi:account-group
+    type: sections
+    max_columns: 2
+    sections:
+      - type: grid
+        cards:
+          - !include household/person1.yaml
+          - !include household/battery1.yaml
+      - type: grid
+        cards:
+          - !include household/person2.yaml
+          - !include household/battery2.yaml
+      - type: grid
+        column_span: 2
+        cards:
+          - !include household/presence.yaml
+  - title: Lighting
+    path: lighting
+    subview: true
+    type: sections
+    max_columns: 2
+    sections: !include household/lighting.yaml
+  - title: Media
+    path: media
+    subview: true
+    type: sections
+    max_columns: 2
+    sections: !include household/media.yaml
+  - title: Security
+    path: security
+    subview: true
+    type: sections
+    max_columns: 2
+    sections: !include household/security.yaml
+  - title: Climate
+    path: climate
+    subview: true
+    type: sections
+    max_columns: 2
+    sections: !include household/climate.yaml
+  - title: Energy
+    path: energy
+    subview: true
+    type: sections
+    max_columns: 2
+    sections: !include household/energy.yaml
+  - title: Maintenance
+    icon: mdi:wrench-outline
+    path: maintenance
+    type: sections
+    max_columns: 2
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Low batteries
+            heading_style: title
+          - type: markdown
+            content: |-
+              {% set batteries = namespace(count=0) %}
+              {% set notes = integration_entities('battery_notes') %}
+              {% set managed = expand(notes) | selectattr('domain','eq','sensor')
+                 | selectattr('attributes.battery_low','defined') | map(attribute='entity_id')
+                 | map('device_id') | reject('none') | list %}
+              {% for entity in states.sensor if entity.attributes.get('device_class') == 'battery'
+                  and is_number(entity.state) and (
+                    (entity.entity_id in notes and entity.attributes.get('battery_low') == true)
+                    or (entity.entity_id not in notes and device_id(entity.entity_id) not in managed
+                        and entity.state | float <= 20)) %}
+              **{{ entity.name }}** · {{ entity.state }}%
+              {% set batteries.count = batteries.count + 1 %}
+              {% endfor %}
+              {% for alarm in expand(notes) if alarm.domain == 'binary_sensor'
+                  and alarm.attributes.get('device_class') == 'battery' and alarm.state == 'on'
+                  and device_id(alarm.entity_id) not in managed %}
+              {% set name = device_attr(alarm.entity_id, 'name_by_user') or device_attr(alarm.entity_id, 'name') or alarm.name %}
+              **{{ name }}** · Low battery ({{ alarm.attributes.battery_type_and_quantity }})
+              {% set batteries.count = batteries.count + 1 %}
+              {% endfor %}
+              {% if not batteries.count %}No low batteries reported.{% endif %}
+          - !include household/health.yaml
+      - type: grid
+        cards:
+          - type: heading
+            heading: Available updates
+            heading_style: title
+          - type: markdown
+            content: |-
+              {% for entity in states.update if entity.state == 'on' and (not entity.attributes.get('skipped_version') or entity.attributes.get('skipped_version') != entity.attributes.get('latest_version')) %}
+              **{{ entity.name }}** · {{ entity.attributes.get('latest_version', '') }}
+              {% else %}
+              No updates reported.
+              {% endfor %}
+          - type: tile
+            entity: update.hacasa_nova
+            name: HaCasa Nova
+            state_content: [state, installed_version]
+            tap_action: {action: more-info}
+            icon_tap_action: {action: more-info}
+          - type: tile
+            entity: update.neonplan_3d
+            name: NeonPlan 3D
+            state_content: [state, installed_version]
+            tap_action: {action: more-info}
+            icon_tap_action: {action: more-info}
+          - type: button
+            name: Review updates
+            icon: mdi:package-up
+            icon_height: 28px
+            grid_options: {columns: 6, rows: 2}
+            tap_action: {action: navigate, navigation_path: /config/updates}
+          - type: button
+            name: Marketplace
+            icon: mdi:store-outline
+            icon_height: 28px
+            grid_options: {columns: 6, rows: 2}
+            tap_action: {action: navigate, navigation_path: /marketplace}
+          - type: button
+            name: Review settings
+            icon: mdi:cog-outline
+            icon_height: 28px
+            tap_action: {action: navigate, navigation_path: /config/dashboard}

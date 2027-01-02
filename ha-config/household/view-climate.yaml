@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
-# File: ha-config/desktop/second-pc.yaml
+# File: ha-config/household/view-climate.yaml
 # Project: home-assistant-setup
-# Last modified: 2026-12-28
+# Last modified: 2026-12-29
 #
 # Copyright 2026 TGTGamer - All Rights Reserved
 #
@@ -21,10 +21,10 @@
 # DELETING THIS NOTICE AUTOMATICALLY VOIDS YOUR LICENSE
 # ------------------------------------------------------------------------------
 
-# Append to the switch list once the second PC's wired MAC is verified.
-- platform: wake_on_lan
-  name: Second desktop
-  mac: !secret second_desktop_mac
-  host: !secret second_desktop_host
-  broadcast_address: !secret desktop_broadcast
-  broadcast_port: 9
+title: Climate
+views:
+  - title: Climate
+    path: overview
+    type: sections
+    max_columns: 2
+    sections: !include household/climate.yaml
