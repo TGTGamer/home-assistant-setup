@@ -38,12 +38,14 @@ ACTIONS = {
         "start_cachyos": ("Start CachyOS", "linux"),
         "start_windows": ("Start Windows", "microsoft-windows"),
         "shutdown": ("Shut down", "power"),
+        "restart": ("Restart", "restart"),
         "windows": ("Restart into Windows", "microsoft-windows"),
         "cachyos": ("Restart into CachyOS", "linux"),
     },
     "second_desktop": {
         "start_second": ("Start Windows", "microsoft-windows"),
         "shutdown": ("Shut down", "power"),
+        "restart": ("Restart", "restart"),
     },
 }
 
@@ -60,7 +62,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
 class DesktopButton(ButtonEntity):
     """Offer a fixed action only while the matching PC is ready for it."""
 
-    _attr_has_entity_name = True
+    _attr_has_entity_name = False
 
     def __init__(self, manager, name, action, title, icon):
         self.manager = manager
@@ -69,7 +71,7 @@ class DesktopButton(ButtonEntity):
         self._attr_unique_id = f"{name}_{action}"
         self.entity_id = "button." + self._attr_unique_id
         self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, name)})
-        self._attr_name = title
+        self._attr_name = f"{manager.config[name + '_label']} - {title}"
         self._attr_icon = "mdi:" + icon
 
     @property
@@ -86,7 +88,7 @@ class DesktopButton(ButtonEntity):
         if self.action.startswith("start_"):
             return not online and self.hass.states.is_state("switch." + self.pc_name, "off")
         return online and (
-            self.action == "shutdown"
+            self.action in ("shutdown", "restart")
             or (self.action == "windows" and pc.os == "CachyOS")
             or (self.action == "cachyos" and pc.os == "Windows")
         )

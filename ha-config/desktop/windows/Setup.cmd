@@ -3,10 +3,9 @@
 setlocal
 set "SETUP_DIR=%~dp0"
 set "PS=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
-"%PS%" -NoProfile -Command "if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { Start-Process -FilePath (Join-Path $env:SETUP_DIR 'Setup.cmd') -Verb RunAs -ErrorAction Stop; exit 42 }"
-if %errorlevel% equ 42 exit /b 0
+"%PS%" -NoProfile -Command "$ErrorActionPreference='Stop'; if (([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Double-click Setup.cmd normally from your Windows account.' }; $p=Start-Process -FilePath $env:PS -ArgumentList ('-NoProfile -ExecutionPolicy RemoteSigned -File ' + [char]34 + (Join-Path $env:SETUP_DIR 'Install.ps1') + [char]34) -Verb RunAs -Wait -PassThru; exit $p.ExitCode"
 if errorlevel 1 goto failed
-"%PS%" -NoProfile -ExecutionPolicy RemoteSigned -File "%~dp0Install.ps1"
+"%PS%" -NoProfile -ExecutionPolicy RemoteSigned -File "%~dp0RemoteTools.ps1" -TailRemoteOnly
 if errorlevel 1 goto failed
 echo Setup complete.
 pause

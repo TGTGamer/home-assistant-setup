@@ -30,14 +30,34 @@ ACTIONS = {
         "start_cachyos": ("Start CachyOS", "linux"),
         "start_windows": ("Start Windows", "microsoft-windows"),
         "shutdown": ("Shut down", "power"),
-        "windows": ("Switch to Windows", "microsoft-windows"),
-        "cachyos": ("Switch to CachyOS", "linux"),
+        "restart": ("Restart", "restart"),
+        "windows": ("Restart into Windows", "microsoft-windows"),
+        "cachyos": ("Restart into CachyOS", "linux"),
     },
     "second_desktop": {
         "start_second": ("Start Windows", "microsoft-windows"),
         "shutdown": ("Shut down", "power"),
+        "restart": ("Restart", "restart"),
     },
 }
+
+
+def confirmation(label: str, title: str) -> str:
+    if title == "Start Windows":
+        return f"Wake {label} and restart once into Windows?"
+    return f"{label} - {title}? Save open work first."
+
+
+def dashboard_labels(labels: dict[str, str]) -> dict[str, str]:
+    """Generate private dashboard strings for the hub secrets file."""
+    result = {}
+    for pc, actions in ACTIONS.items():
+        for suffix, (title, _) in actions.items():
+            key = f"{pc}_{suffix}"
+            result[key + "_button"] = f"{labels[pc]} - {title}"
+            if not suffix.startswith("start_") or suffix == "start_windows":
+                result[key + "_confirm"] = confirmation(labels[pc], title)
+    return result
 
 
 def configure(settings: dict, area: str, labels: dict[str, str]) -> None:
@@ -78,11 +98,8 @@ def configure(settings: dict, area: str, labels: dict[str, str]) -> None:
             key = f"tpl:once:{pc}_{suffix}"
             button = f"button.{pc}_{suffix}"
             controls.append(key)
-            confirm = suffix in {"shutdown", "cachyos", "windows", "start_windows"}
-            prompt = {
-                "shutdown": "Shut down this computer? Save any open work first.",
-                "start_windows": "Wake this computer and restart once into Windows?",
-            }.get(suffix, f"{title} now? This restarts the computer. Save any open work first.")
+            confirm = suffix in {"restart", "shutdown", "cachyos", "windows", "start_windows"}
+            prompt = confirmation(labels[pc], title)
             cards[key] = {
                 "once": {
                     "name": labels[pc],

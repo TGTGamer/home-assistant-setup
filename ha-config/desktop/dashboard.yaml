@@ -41,10 +41,10 @@ views:
 
               {{ states('sensor.desktop_operation') }}
           - type: button
-            name: Start CachyOS
+            name: !secret desktop_start_cachyos_button
             icon: mdi:linux
             icon_height: 28px
-            grid_options: {columns: 6, rows: 2}
+            grid_options: {columns: 12, rows: 2}
             visibility:
               - condition: state
                 entity: sensor.desktop_connection
@@ -54,10 +54,10 @@ views:
               perform_action: desktop_boot.start_cachyos
             hold_action: {action: none}
           - type: button
-            name: Start Windows
+            name: !secret desktop_start_windows_button
             icon: mdi:microsoft-windows
             icon_height: 28px
-            grid_options: {columns: 6, rows: 2}
+            grid_options: {columns: 12, rows: 2}
             visibility:
               - condition: state
                 entity: sensor.desktop_connection
@@ -66,13 +66,13 @@ views:
               action: perform-action
               perform_action: desktop_boot.start_windows
               confirmation:
-                text: Wake and restart once into Windows?
+                text: !secret desktop_start_windows_confirm
             hold_action: {action: none}
           - type: button
-            name: Shut down
+            name: !secret desktop_shutdown_button
             icon: mdi:power
             icon_height: 28px
-            grid_options: {columns: 6, rows: 2}
+            grid_options: {columns: 12, rows: 2}
             visibility:
               - condition: state
                 entity: sensor.desktop_connection
@@ -82,13 +82,13 @@ views:
               perform_action: desktop_boot.power
               data: {computer: desktop, action: shutdown}
               confirmation:
-                text: Shut down this PC? Save all open work first.
+                text: !secret desktop_shutdown_confirm
             hold_action: {action: none}
           - type: button
-            name: Restart
+            name: !secret desktop_restart_button
             icon: mdi:restart
             icon_height: 28px
-            grid_options: {columns: 6, rows: 2}
+            grid_options: {columns: 12, rows: 2}
             visibility:
               - condition: state
                 entity: sensor.desktop_connection
@@ -98,10 +98,10 @@ views:
               perform_action: desktop_boot.power
               data: {computer: desktop, action: restart}
               confirmation:
-                text: Restart this PC into its default OS?
+                text: !secret desktop_restart_confirm
             hold_action: {action: none}
           - type: button
-            name: Restart into Windows
+            name: !secret desktop_windows_button
             icon: mdi:microsoft-windows
             icon_height: 28px
             grid_options: {columns: 12, rows: 2}
@@ -114,10 +114,10 @@ views:
               perform_action: desktop_boot.power
               data: {computer: desktop, action: windows}
               confirmation:
-                text: Restart once into Windows?
+                text: !secret desktop_windows_confirm
             hold_action: {action: none}
           - type: button
-            name: Restart into CachyOS
+            name: !secret desktop_cachyos_button
             icon: mdi:linux
             icon_height: 28px
             grid_options: {columns: 12, rows: 2}
@@ -130,7 +130,7 @@ views:
               perform_action: desktop_boot.power
               data: {computer: desktop, action: cachyos}
               confirmation:
-                text: Restart into the default CachyOS entry?
+                text: !secret desktop_cachyos_confirm
             hold_action: {action: none}
           - type: markdown
             visibility:
@@ -190,7 +190,7 @@ views:
 
               {{ states('sensor.second_desktop_operation') }}
           - type: button
-            name: Start Windows
+            name: !secret second_desktop_start_second_button
             icon: mdi:microsoft-windows
             icon_height: 28px
             grid_options: {columns: 12, rows: 2}
@@ -203,10 +203,10 @@ views:
               perform_action: desktop_boot.start_second
             hold_action: {action: none}
           - type: button
-            name: Shut down
+            name: !secret second_desktop_shutdown_button
             icon: mdi:power
             icon_height: 28px
-            grid_options: {columns: 6, rows: 2}
+            grid_options: {columns: 12, rows: 2}
             visibility:
               - condition: state
                 entity: sensor.second_desktop_connection
@@ -216,13 +216,13 @@ views:
               perform_action: desktop_boot.power
               data: {computer: second_desktop, action: shutdown}
               confirmation:
-                text: Shut down this PC? Save all open work first.
+                text: !secret second_desktop_shutdown_confirm
             hold_action: {action: none}
           - type: button
-            name: Restart
+            name: !secret second_desktop_restart_button
             icon: mdi:restart
             icon_height: 28px
-            grid_options: {columns: 6, rows: 2}
+            grid_options: {columns: 12, rows: 2}
             visibility:
               - condition: state
                 entity: sensor.second_desktop_connection
@@ -232,7 +232,7 @@ views:
               perform_action: desktop_boot.power
               data: {computer: second_desktop, action: restart}
               confirmation:
-                text: Restart this PC into its default OS?
+                text: !secret second_desktop_restart_confirm
             hold_action: {action: none}
           - type: markdown
             visibility:

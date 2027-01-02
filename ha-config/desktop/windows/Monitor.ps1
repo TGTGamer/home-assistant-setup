@@ -41,6 +41,9 @@ public static class DesktopPrompt {
         [FieldOffset(8)] public int Id;
         [FieldOffset(12)] public int State;
         [FieldOffset(16)] public int Flags;
+        // WTSINFOEX_LEVEL1_W on x64, including the 8-byte union offset.
+        [FieldOffset(168)] public long Logon;
+        [FieldOffset(192)] public long LastInput;
     }
     [DllImport("wtsapi32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
     static extern bool WTSEnumerateSessions(IntPtr server, int reserved, int version,
@@ -51,7 +54,8 @@ public static class DesktopPrompt {
     [DllImport("wtsapi32.dll")]
     static extern void WTSFreeMemory(IntPtr memory);
 
-    public static string ReadSession(out int id) {
+    public static string ReadSession(out int id, out long logon, out long input) {
+        logon = input = 0;
         id = -1;
         if (IntPtr.Size != 8) return "Unknown";
         IntPtr list;
@@ -81,6 +85,8 @@ public static class DesktopPrompt {
                     if (size < Marshal.SizeOf(typeof(InfoHeader))) return "Unknown";
                     InfoHeader h = (InfoHeader)Marshal.PtrToStructure(data, typeof(InfoHeader));
                     if (h.Level != 1 || h.Id != id || h.State != 0) return "Unknown";
+                    logon = h.Logon;
+                    input = h.LastInput;
                     result = h.Flags == 0 ? "Locked" : h.Flags == 1 ? "Unlocked" : "Unknown";
                 } finally { WTSFreeMemory(data); }
             }
@@ -101,26 +107,35 @@ function Get-DesktopProof([string]$Text) {
 }
 function Get-DesktopSession {
     $id = -1
-    try { $state = [DesktopPrompt]::ReadSession([ref]$id) }
+    [long]$logon = 0
+    [long]$lastInput = 0
+    try { $state = [DesktopPrompt]::ReadSession([ref]$id,[ref]$logon,[ref]$lastInput) }
     catch { $state = 'Unknown' }
-    return @{State=$state; Id=$id}
+    return @{State=$state; Id=$id; Logon=$logon; LastInput=$lastInput}
+}
+function Get-PromptDecision($Ok, $Response, $Elapsed) {
+    if (!$Ok) { return 'blocked' }
+    if ($Response -ne 32000) { return 'cancelled' }
+    if ($Elapsed -lt 59 -or $Elapsed -gt 70) { return 'blocked' }
+    return 'approved'
 }
 function Request-DesktopApproval([int]$Id, [string]$Operation) {
     $response = 0
-    $title = 'Home Assistant'
-    $text = "Allow remote $Operation now? Save work before choosing Yes. No reply within 40 seconds cancels the request."
-    $ok = [DesktopPrompt]::WTSSendMessage([IntPtr]::Zero,$Id,$title,$title.Length*2,$text,$text.Length*2,0x134,40,[ref]$response,$true)
-    if (!$ok) { return 'blocked' }
-    if ($response -eq 32000) { return 'timed out' }
-    if ($response -ne 6) { return 'cancelled' }
-    return 'approved'
+    $label = @{shutdown='shut down';restart='restart';cachyos='restart into CachyOS'}[$Operation]
+    $title = "Home Assistant - $env:COMPUTERNAME"
+    $text = "This PC will $label in 60 seconds. To cancel, click OK or use the keyboard or mouse. No response is needed to proceed."
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    $ok = [DesktopPrompt]::WTSSendMessage([IntPtr]::Zero,$Id,$title,$title.Length*2,$text,$text.Length*2,0x30,60,[ref]$response,$true)
+    return Get-PromptDecision $ok $response $timer.Elapsed.TotalSeconds
 }
 function Confirm-DesktopPower([string]$Operation) {
+    if ($Operation -notin 'shutdown','restart','cachyos') { return 'blocked' }
     $before = Get-DesktopSession
     switch ($before.State) {
         'Signed out' { break }
-        'Locked' { if ($Operation -ne 'shutdown') { return 'blocked' }; break }
+        'Locked' { break }
         'Unlocked' {
+            if ($before.LastInput -le 0 -or $before.Logon -le 0) { return 'blocked' }
             $answer = Request-DesktopApproval $before.Id $Operation
             if ($answer -ne 'approved') { return $answer }
             break
@@ -128,7 +143,8 @@ function Confirm-DesktopPower([string]$Operation) {
         default { return 'blocked' }
     }
     $after = Get-DesktopSession
-    if ($before.State -ne $after.State -or $before.Id -ne $after.Id) { return 'blocked' }
+    if ($before.State -ne $after.State -or $before.Id -ne $after.Id -or $before.Logon -ne $after.Logon) { return 'blocked' }
+    if ($before.LastInput -ne $after.LastInput) { return 'cancelled' }
     return 'approved'
 }
 $handler = [Net.Http.HttpClientHandler]::new()
@@ -185,7 +201,7 @@ while ($true) {
             if (!$reply.IsSuccessStatusCode -or $proof -cne (Get-DesktopProof "reply:${nonce}:$action")) { throw 'Check-in failed' }
         } finally { $reply.Dispose(); $request.Dispose() }
         $result=''
-        if ($action -in 'shutdown','restart','cachyos') {
+        if ($action -in 'shutdown','restart' -or ($action -eq 'cachyos' -and $settings.client -eq 'windows')) {
             $result='failed'
             $decision = Confirm-DesktopPower $action
             if ($decision -ne 'approved') { $result=$decision }

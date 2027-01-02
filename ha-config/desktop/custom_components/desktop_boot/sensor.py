@@ -77,7 +77,8 @@ async def async_setup_entry(hass, entry, async_add_entities):
         for suffix, (title, icon) in FIELDS.items():
             key = f"{name}_{suffix}"
             if key in manager.readings:
-                entities.append(DesktopSensor(manager, device, key, title, icon))
+                label = manager.config[name + "_label"]
+                entities.append(DesktopSensor(manager, device, key, f"{label} - {title}", icon))
     async_add_entities(entities)
 
 
@@ -85,7 +86,7 @@ class DesktopSensor(SensorEntity):
     """Expose a signed reading through the standard HA entity lifecycle."""
 
     _attr_should_poll = False
-    _attr_has_entity_name = True
+    _attr_has_entity_name = False
 
     def __init__(self, manager, device, key, title, icon):
         self.manager = manager

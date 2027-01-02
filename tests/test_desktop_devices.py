@@ -83,6 +83,7 @@ def test_pc_registry(monkeypatch: pytest.MonkeyPatch) -> None:
         key = item._attr_unique_id
         pc = "second_desktop" if key.startswith("second_") else "desktop"
         assert device.name == labels[pc] and device.identifiers == {("desktop_boot", pc)}
+        assert item._attr_name.startswith(labels[pc] + " - ")
         assert hasattr(item, "_attr_entity_category") != key.endswith(
             ("_uptime_hours", "_connection")
         )
@@ -90,13 +91,14 @@ def test_pc_registry(monkeypatch: pytest.MonkeyPatch) -> None:
     buttons = runpy.run_module("desktop_boot.button")
     controls: list[Any] = []
     asyncio.run(buttons["async_setup_entry"](hass, None, controls.extend))
-    assert len(controls) == 7
+    assert len(controls) == 9
     manager.config["enabled"] = True
     computer = runpy.run_path(str(package / "fleet.py"))["Computer"]
     manager.pcs = {name: computer() for name in labels}
     hass.states = MagicMock()
     hass.states.is_state.return_value = True
     for button in controls:
+        assert button._attr_name.startswith(labels[button.pc_name] + " - ")
         button.hass = hass
         assert button.available == button.action.startswith("start_")
         with pytest.raises(RuntimeError):
@@ -105,9 +107,17 @@ def test_pc_registry(monkeypatch: pytest.MonkeyPatch) -> None:
     for pc in manager.pcs.values():
         pc.seen = int(time.time())
         pc.os = "Windows"
-    assert {item.action for item in controls if item.available} == {"shutdown", "cachyos"}
+    assert {item.action for item in controls if item.available} == {
+        "shutdown",
+        "restart",
+        "cachyos",
+    }
     manager.pcs["desktop"].os = "CachyOS"
-    assert {item.action for item in controls if item.available} == {"shutdown", "windows"}
+    assert {item.action for item in controls if item.available} == {
+        "shutdown",
+        "restart",
+        "windows",
+    }
     hass.services = SimpleNamespace(async_call=AsyncMock())
     context = SimpleNamespace(user_id="operator")
     change = next(item for item in controls if item.action == "windows")
@@ -148,3 +158,28 @@ def test_room_controls() -> None:
             assert json.loads(action["data"])["entity_id"] == card["visEntity"]
             if "start_" not in key:
                 assert action["confirm"]
+                assert action["name"] in action["confirmText"]
+
+
+def test_dashboard_power_targets() -> None:
+    directory = Path("ha-config/desktop")
+    helpers = runpy.run_path(str(directory / "room_controls.py"))
+    labels = {"desktop": "First PC", "second_desktop": "Second PC"}
+    strings = helpers["dashboard_labels"](labels)
+    dashboard = (directory / "dashboard.yaml").read_text()
+    assert set(re.findall(r"!secret (\w+_(?:button|confirm))", dashboard)) == set(strings)
+    for card in dashboard.split("- type: button")[1:]:
+        name = re.search(r"name: !secret (\w+_button)", card)
+        if name is None:
+            assert "perform_action: desktop_boot." not in card
+            continue
+        key = name[1].removesuffix("_button")
+        pc = "second_desktop" if key.startswith("second_") else "desktop"
+        action = key.removeprefix(pc + "_")
+        assert labels[pc] in strings[name[1]]
+        if action.startswith("start_"):
+            assert f"perform_action: desktop_boot.{action}" in card
+        else:
+            assert f"computer: {pc}, action: {action}" in card
+            assert f"text: !secret {key}_confirm" in card
+            assert labels[pc] in strings[key + "_confirm"]

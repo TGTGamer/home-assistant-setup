@@ -21,6 +21,8 @@
 # DELETING THIS NOTICE AUTOMATICALLY VOIDS YOUR LICENSE
 # ------------------------------------------------------------------------------
 
+param([switch]$TailRemoteOnly)
+
 # Run from the intended desktop account. Elevate only the vendor installer.
 $ErrorActionPreference = 'Stop'
 if ($env:PROCESSOR_ARCHITECTURE -ne 'AMD64') { throw 'Requires 64-bit Windows on x64.' }
@@ -50,7 +52,7 @@ try {
     $ProgressPreference = 'SilentlyContinue'
     $app = Join-Path $env:ProgramFiles 'TailRemote\TailRemote.exe'
     if (!(Test-Path $app)) {
-        $setup = Get-CheckedRelease 'https://github.com/LewisOrton/tailremote/releases/download/v2.5.1/TailRemote-2.5.1-windows-x64-setup.exe' 'TailRemoteSetup.exe' 'cdd37f9892731ba195e3f1e78f243975d6f8ba151c2f7bf2459f8a67679e4ddd'
+        $setup = Get-CheckedRelease 'https://github.com/LewisOrton/tailremote/releases/download/v2.6.2/TailRemote-2.6.2-windows-x64-setup.exe' 'TailRemoteSetup.exe' '6d515071a3029b9cefd30f9a670accb623272c834fd5bb8a66ba20a2e605085c'
         Assert-TailSignature $setup
         Write-Host 'TailRemote setup adds its Windows Firewall rules. Use Tailscale mode only.'
         $options = @('/VERYSILENT','--open-panel')
@@ -70,6 +72,10 @@ try {
         New-ItemProperty -Path $startup -Name TailRemote -PropertyType String -Value ('"' + $app + '" --tray') | Out-Null
     }
     if (!(Get-Process -Name TailRemote -ErrorAction SilentlyContinue)) { Start-Process $app -ArgumentList '--tray' }
+    if ($TailRemoteOnly) {
+        Write-Host 'TailRemote is running. Check the Tailscale address in its tray panel.'
+        return
+    }
     $bin = Join-Path $HOME '.local\bin'
     $t3 = Join-Path $bin 't3.cmd'
     if ($env:T3CODE_HOME -or $env:T3CODE_INSTALL_BIN_DIR) { throw 'Custom T3 paths detected. Review before installation.' }

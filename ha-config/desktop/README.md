@@ -77,12 +77,13 @@ require local approval. The restart disconnects SSH sessions.
 The monitor does not force applications closed. A restart follows the
 default loader entry unless the one-time Windows action is used.
 
-Windows setup needs a private archive containing the scripts in windows/
+Windows setup needs a private archive containing the scripts in windows/,
+remote/RemoteTools.ps1 (in the same archive directory as Setup.cmd)
 and settings.json with client (windows or second), key and endpoint (the
 local hub URL ending in /api/webhook/desktop_monitor). Extract privately
-and run Setup.cmd as administrator. The scheduled task runs as SYSTEM,
+and double-click Setup.cmd as the intended desktop user. The scheduled task runs as SYSTEM,
 stores its configuration under Program Files using machine DPAPI and a
-restricted ACL and asks interactive desktop users for approval. Remove
+restricted ACL. Remove
 the extracted installer after use. To uninstall, stop and unregister
 the Home Desktop Monitor task and remove its Program Files directory.
 Never commit archives, settings, addresses or private keys.
@@ -101,16 +102,21 @@ Extract the trusted bundle into a private folder. Run Setup.cmd and accept
 elevation. Both new installs and updates use
 the same launcher. This keeps settings.bin and the
 scheduled task, saves Monitor.ps1.previous on change and restarts the
-monitor task and Sunshine service.
+monitor task and Sunshine service. After elevation ends the launcher runs
+RemoteTools.ps1 with -TailRemoteOnly in the original user session. This checks
+Tailscale, verifies the TailRemote publisher and adds tray startup. It skips
+T3. Remote Unlock is opt-in on new installs. Existing TailRemote installs
+are retained. Run the launcher again if pairing or network setup failed.
 For a manual rollback, stop the task, copy the previous script over the
 current one under Program Files, and start the task again.
 
 On 64-bit Windows the monitor checks Windows session lock flags, then
-rechecks the session before acting. Dashboard-confirmed shutdown is
-allowed at the lock screen or when signed out. Locked sessions block
-restart. An unlocked user must approve within 40 seconds. No response
-cancels the request. Disconnected, ambiguous or unknown sessions block
-power actions. Older agents report only session presence. Windows may
+rechecks the session before acting. Dashboard-confirmed shutdown, restart and return to
+CachyOS (dual-boot PC only) proceed when locked or signed out. On an unlocked
+session the Windows warning must time out after 60 seconds. Dismissing it,
+changed last-input time or a session change cancels the action. An invalid
+timeout, unknown session, disconnection or prompt failure blocks it.
+A normal restart follows the firmware default, including on the dual-boot PC. Older agents report only session presence. Windows may
 still block shutdown if an application needs attention.
 
 ### Streaming over Tailscale
@@ -155,10 +161,16 @@ Connection and uptime in hours stay in the main sensor section. Other measuremen
 are grouped under Diagnostics. The device buttons call the same guarded
 services used by the desktop dashboard and pass through the user context.
 
+Before loading dashboard.yaml, merge room_controls.dashboard_labels(labels)
+into the hub secrets file. Map desktop and second_desktop to their private
+display labels. Set the two wake switch display names in Settings to those
+same labels, keeping their entity IDs. Buttons use the full target and action
+even where mobile clients omit the device. Regenerate strings after renaming.
+
 For a personal HaCasa layout, room_controls.configure updates a copy of
 the profile settings with the area ID and private PC labels. It hides the
 two wake-only switches, adds state-dependent button cards and shows connection
-status with uptime while online. Confirmations on room cards protect shutdown and
+status with uptime while online. Confirmations on room cards protect shutdown, restart and
 OS changes. Keep profile settings on the hub and back up the profile before
 applying the layout. HaCasa stores these choices per user.
 
