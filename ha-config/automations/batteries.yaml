@@ -42,9 +42,14 @@
         {% set ns = namespace(items=[]) %}
         {% set skipped = integration_entities('mobile_app') + integration_entities('upsplus')
                          + label_entities('no_battery_alerts') %}
-        {% for s in expand(integration_entities('battery_notes'))
-           if s.domain == 'sensor' and s.attributes.get('device_class') == 'battery'
-           and is_number(s.state) and s.attributes.get('battery_low') is boolean %}
+        {% set notes = expand(integration_entities('battery_notes')) %}
+        {% set managed = notes | selectattr('domain','eq','sensor')
+           | selectattr('attributes.battery_low','defined') | map(attribute='entity_id')
+           | map('device_id') | reject('none') | list %}
+        {% for s in notes if s.attributes.get('device_class') == 'battery' and (
+           (s.domain == 'sensor' and is_number(s.state) and s.attributes.get('battery_low') is boolean)
+           or (s.domain == 'binary_sensor' and s.state in ['on','off']
+               and device_id(s.entity_id) not in managed)) %}
           {% set dev = device_id(s.entity_id) %}
           {% set kind = s.attributes.get('battery_type') %}
           {% set qty = s.attributes.get('battery_quantity') | int(0) %}
@@ -53,8 +58,9 @@
              and not (device_entities(dev) | select('in', skipped) | list) %}
             {% set type = kind ~ (' x' ~ qty if qty > 1 else '') %}
             {% set name = device_attr(dev, 'name_by_user') or device_attr(dev, 'name') or s.name %}
-            {% set ns.items = ns.items + [{'name': name, 'type': type, 'level': s.state | int,
-                'low': s.attributes.battery_low, 'item': type ~ ' for ' ~ name}] %}
+            {% set ns.items = ns.items + [{'name': name, 'type': type, 'level': s.state | int(none),
+                'low': s.state == 'on' if s.domain == 'binary_sensor' else s.attributes.battery_low,
+                'item': type ~ ' for ' ~ name}] %}
           {% endif %}
         {% endfor %}
         {{ ns.items }}
@@ -98,7 +104,7 @@
         - action: '{{ repeat.item }}'
           data:
             title: Batteries needed
-            message: '{% for b in new %}{{ b.name }} ({{ b.type }}, {{ b.level }}%){{
+            message: '{% for b in new %}{{ b.name }} ({{ b.type }}, {{ b.level ~ ''%'' if b.level is not none else ''low'' }}){{
               '', '' if not loop.last else '''' }}{% endfor %}. {{ ''They are'' if
               new | count > 1 else ''It is'' }} on the shopping list.'
             data:

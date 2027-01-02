@@ -64,6 +64,12 @@ views:
                         and s.state | float <= 20)) %}
               {% set issues.lines = issues.lines + [s.name ~ ' at ' ~ s.state ~ '%'] %}
               {% endfor %}
+              {% for alarm in expand(notes) if alarm.domain == 'binary_sensor'
+                  and alarm.attributes.get('device_class') == 'battery' and alarm.state == 'on'
+                  and device_id(alarm.entity_id) not in managed %}
+              {% set name = device_attr(alarm.entity_id, 'name_by_user') or device_attr(alarm.entity_id, 'name') or alarm.name %}
+              {% set issues.lines = issues.lines + [name ~ ' battery low'] %}
+              {% endfor %}
               {% for s in states.binary_sensor if (s.attributes.get('device_class') == 'problem' and s.state == 'on') or (s.attributes.get('device_class') == 'connectivity' and s.state == 'off') %}
               {% set issues.lines = issues.lines + [s.name ~ ' needs checking'] %}
               {% endfor %}
@@ -171,6 +177,13 @@ views:
                     or (entity.entity_id not in notes and device_id(entity.entity_id) not in managed
                         and entity.state | float <= 20)) %}
               **{{ entity.name }}** · {{ entity.state }}%
+              {% set batteries.count = batteries.count + 1 %}
+              {% endfor %}
+              {% for alarm in expand(notes) if alarm.domain == 'binary_sensor'
+                  and alarm.attributes.get('device_class') == 'battery' and alarm.state == 'on'
+                  and device_id(alarm.entity_id) not in managed %}
+              {% set name = device_attr(alarm.entity_id, 'name_by_user') or device_attr(alarm.entity_id, 'name') or alarm.name %}
+              **{{ name }}** · Low battery ({{ alarm.attributes.battery_type_and_quantity }})
               {% set batteries.count = batteries.count + 1 %}
               {% endfor %}
               {% if not batteries.count %}No low batteries reported.{% endif %}
