@@ -1,0 +1,105 @@
+# ------------------------------------------------------------------------------
+# File: ha-config/automations/batteries.yaml
+# Project: home-assistant-setup
+# Last modified: 2027-01-02
+#
+# Copyright 2026 TGTGamer - All Rights Reserved
+#
+# Licensed under the Fair Core License, Version 1.0, MIT Future License
+# (FCL-1.0-MIT); you may not use this file except in compliance with the
+# License in the LICENSE file at the root of this repository. Each version
+# becomes available under the MIT license on the second anniversary of the
+# date it is made available.
+#
+# You must not move, change, disable, or circumvent any license key
+# functionality in this software, or modify it to remove protected
+# functionality.
+#
+# Contributions are made under the TGTGamer Cooperation Commitment in
+# CONTRIBUTING.md, and everyone taking part follows CODE_OF_CONDUCT.md.
+#
+# DELETING THIS NOTICE AUTOMATICALLY VOIDS YOUR LICENSE
+# ------------------------------------------------------------------------------
+
+# Substitute the two private notification actions before importing.
+# Battery Notes flags levels strictly below its threshold. Use 16 for the
+# previous alert point of 15 percent or less. Keep raw sensors for history.
+- id: batteries_check
+  alias: 'Batteries: check levels and update the shopping list'
+  description: Lists low batteries on the shopping list, ticks off replaced ones,
+    and notifies about new ones.
+  mode: single
+  variables:
+    phones:
+    - notify.mobile_app_primary
+    - notify.mobile_app_secondary
+  triggers:
+  - trigger: time
+    at: '10:00:00'
+  actions:
+  - variables:
+      batteries: >-
+        {% set ns = namespace(items=[]) %}
+        {% set skipped = integration_entities('mobile_app') + integration_entities('upsplus')
+                         + label_entities('no_battery_alerts') %}
+        {% for s in expand(integration_entities('battery_notes'))
+           if s.domain == 'sensor' and s.attributes.get('device_class') == 'battery'
+           and is_number(s.state) and s.attributes.get('battery_low') is boolean %}
+          {% set dev = device_id(s.entity_id) %}
+          {% set kind = s.attributes.get('battery_type') %}
+          {% set qty = s.attributes.get('battery_quantity') | int(0) %}
+          {% if dev and kind and kind != 'Rechargeable' and qty > 0
+             and dev not in label_devices('no_battery_alerts')
+             and not (device_entities(dev) | select('in', skipped) | list) %}
+            {% set type = kind ~ (' x' ~ qty if qty > 1 else '') %}
+            {% set name = device_attr(dev, 'name_by_user') or device_attr(dev, 'name') or s.name %}
+            {% set ns.items = ns.items + [{'name': name, 'type': type, 'level': s.state | int,
+                'low': s.attributes.battery_low, 'item': type ~ ' for ' ~ name}] %}
+          {% endif %}
+        {% endfor %}
+        {{ ns.items }}
+      low: "{{ batteries | selectattr('low') | list }}"
+      fine_items: "{{ batteries | rejectattr('low') | map(attribute='item') | list }}"
+  - action: todo.get_items
+    target:
+      entity_id: todo.shopping_list
+    data:
+      status: needs_action
+    response_variable: shopping
+  - variables:
+      listed: '{{ shopping[''todo.shopping_list''][''items''] | map(attribute=''summary'')
+        | list }}'
+      new: '{{ low | rejectattr(''item'', ''in'', listed) | list }}'
+      replaced: '{{ listed | select(''in'', fine_items) | list }}'
+  - repeat:
+      for_each: '{{ new }}'
+      sequence:
+      - action: todo.add_item
+        target:
+          entity_id: todo.shopping_list
+        data:
+          item: '{{ repeat.item.item }}'
+  - repeat:
+      for_each: '{{ replaced }}'
+      sequence:
+      - action: todo.update_item
+        target:
+          entity_id: todo.shopping_list
+        data:
+          item: '{{ repeat.item }}'
+          status: completed
+  - if:
+    - condition: template
+      value_template: '{{ new | count > 0 }}'
+    then:
+    - repeat:
+        for_each: '{{ phones }}'
+        sequence:
+        - action: '{{ repeat.item }}'
+          data:
+            title: Batteries needed
+            message: '{% for b in new %}{{ b.name }} ({{ b.type }}, {{ b.level }}%){{
+              '', '' if not loop.last else '''' }}{% endfor %}. {{ ''They are'' if
+              new | count > 1 else ''It is'' }} on the shopping list.'
+            data:
+              tag: batteries

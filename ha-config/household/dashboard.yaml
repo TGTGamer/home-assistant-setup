@@ -53,7 +53,15 @@ views:
           - type: markdown
             content: |-
               {% set issues = namespace(lines=[]) %}
-              {% for s in states.sensor if s.attributes.get('device_class') == 'battery' and s.state | float(101) <= 20 %}
+              {% set notes = integration_entities('battery_notes') %}
+              {% set managed = expand(notes) | selectattr('domain','eq','sensor')
+                 | selectattr('attributes.battery_low','defined') | map(attribute='entity_id')
+                 | map('device_id') | reject('none') | list %}
+              {% for s in states.sensor if s.attributes.get('device_class') == 'battery'
+                  and is_number(s.state) and (
+                    (s.entity_id in notes and s.attributes.get('battery_low') == true)
+                    or (s.entity_id not in notes and device_id(s.entity_id) not in managed
+                        and s.state | float <= 20)) %}
               {% set issues.lines = issues.lines + [s.name ~ ' at ' ~ s.state ~ '%'] %}
               {% endfor %}
               {% for s in states.binary_sensor if (s.attributes.get('device_class') == 'problem' and s.state == 'on') or (s.attributes.get('device_class') == 'connectivity' and s.state == 'off') %}
@@ -153,11 +161,19 @@ views:
           - type: markdown
             content: |-
               {% set batteries = namespace(count=0) %}
-              {% for entity in states.sensor if entity.attributes.get('device_class') == 'battery' and entity.state | float(101) <= 20 %}
+              {% set notes = integration_entities('battery_notes') %}
+              {% set managed = expand(notes) | selectattr('domain','eq','sensor')
+                 | selectattr('attributes.battery_low','defined') | map(attribute='entity_id')
+                 | map('device_id') | reject('none') | list %}
+              {% for entity in states.sensor if entity.attributes.get('device_class') == 'battery'
+                  and is_number(entity.state) and (
+                    (entity.entity_id in notes and entity.attributes.get('battery_low') == true)
+                    or (entity.entity_id not in notes and device_id(entity.entity_id) not in managed
+                        and entity.state | float <= 20)) %}
               **{{ entity.name }}** · {{ entity.state }}%
               {% set batteries.count = batteries.count + 1 %}
               {% endfor %}
-              {% if not batteries.count %}No reported batteries at or below 20%.{% endif %}
+              {% if not batteries.count %}No low batteries reported.{% endif %}
           - !include household/health.yaml
       - type: grid
         cards:
