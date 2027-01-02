@@ -21,7 +21,7 @@
 # DELETING THIS NOTICE AUTOMATICALLY VOIDS YOUR LICENSE
 # ------------------------------------------------------------------------------
 
-param([switch]$TailRemoteOnly)
+param([switch]$TailRemoteOnly, [switch]$EnableRemoteUnlock)
 
 # Run from the intended desktop account. Elevate only the vendor installer.
 $ErrorActionPreference = 'Stop'
@@ -51,22 +51,38 @@ function Assert-TailSignature($path) {
 try {
     $ProgressPreference = 'SilentlyContinue'
     $app = Join-Path $env:ProgramFiles 'TailRemote\TailRemote.exe'
-    if (!(Test-Path $app)) {
+    $newInstall = !(Test-Path $app)
+    if (!$newInstall) { Assert-TailSignature $app }
+    if ($newInstall -and !$EnableRemoteUnlock) {
+        $EnableRemoteUnlock = (Read-Host 'Enable Remote Unlock and Tailscale unattended mode for remote Windows sign-in and UAC? [y/N]') -eq 'y'
+    }
+    if ($EnableRemoteUnlock) {
+        Write-Host 'Enabling Tailscale before Windows sign-in and TailRemote Remote Unlock.'
+        $unattended = Start-Process $vpn -ArgumentList 'set','--unattended=true' -Verb RunAs -Wait -PassThru
+        if ($unattended.ExitCode) { throw 'Could not enable Tailscale unattended mode.' }
+    }
+    if ($newInstall) {
         $setup = Get-CheckedRelease 'https://github.com/LewisOrton/tailremote/releases/download/v2.6.2/TailRemote-2.6.2-windows-x64-setup.exe' 'TailRemoteSetup.exe' '6d515071a3029b9cefd30f9a670accb623272c834fd5bb8a66ba20a2e605085c'
         Assert-TailSignature $setup
         Write-Host 'TailRemote setup adds its Windows Firewall rules. Use Tailscale mode only.'
         $options = @('/VERYSILENT','--open-panel')
-        $unlock = Read-Host 'Enable Remote Unlock and Tailscale unattended mode for remote Windows sign-in and UAC? [y/N]'
-        if ($unlock -eq 'y') {
-            $unattended = Start-Process $vpn -ArgumentList 'set','--unattended' -Verb RunAs -Wait -PassThru
-            if ($unattended.ExitCode) { throw 'Could not enable Tailscale unattended mode.' }
-            $options += '--remote-unlock'
-        }
+        if ($EnableRemoteUnlock) { $options += '--remote-unlock' }
         $result = Start-Process $setup -ArgumentList $options -PassThru
         $result.WaitForExit()
         if ($result.ExitCode) { throw "TailRemote setup failed ($($result.ExitCode))." }
     }
     Assert-TailSignature $app
+    if ($EnableRemoteUnlock) {
+        $service = Get-Service -Name TailRemote -ErrorAction SilentlyContinue
+        if (!$service -or $service.StartType -ne 'Automatic' -or $service.Status -ne 'Running') {
+            $repair = Start-Process $app -ArgumentList '--install-service' -Verb RunAs -Wait -PassThru
+            if ($repair.ExitCode) { throw 'Remote Unlock service installation failed.' }
+        }
+        $service = Get-Service -Name TailRemote -ErrorAction Stop
+        $service.WaitForStatus('Running',[TimeSpan]::FromSeconds(30))
+        if ($service.StartType -ne 'Automatic') { throw 'Remote Unlock is not set to start at boot.' }
+        Write-Host 'TailRemote Remote Unlock service is running and set to automatic.'
+    }
     $startup = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
     if (!(Get-ItemProperty -Path $startup -Name TailRemote -ErrorAction SilentlyContinue)) {
         New-ItemProperty -Path $startup -Name TailRemote -PropertyType String -Value ('"' + $app + '" --tray') | Out-Null

@@ -103,10 +103,12 @@ elevation. Both new installs and updates use
 the same launcher. This keeps settings.bin and the
 scheduled task, saves Monitor.ps1.previous on change and restarts the
 monitor task and Sunshine service. After elevation ends the launcher runs
-RemoteTools.ps1 with -TailRemoteOnly in the original user session. This checks
+RemoteTools.ps1 with -TailRemoteOnly and -EnableRemoteUnlock in the original user session. This checks
 Tailscale, verifies the TailRemote publisher and adds tray startup. It skips
-T3. Remote Unlock is opt-in on new installs. Existing TailRemote installs
-are retained. Run the launcher again if pairing or network setup failed.
+T3. Both PC bundles enable unattended Tailscale and check that the Remote
+Unlock service starts automatically and is running, including on existing
+installations. Approve Windows elevation requests and sign into Tailscale
+if needed. Windows sign-in still requires valid credentials. Run the launcher again if pairing or network setup failed.
 For a manual rollback, stop the task, copy the previous script over the
 current one under Program Files, and start the task again.
 
