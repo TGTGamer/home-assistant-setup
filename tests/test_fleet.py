@@ -104,7 +104,7 @@ def test_local_confirmation(monkeypatch: pytest.MonkeyPatch, answer: int, expect
         patch("subprocess.run") as run,
     ):
         run.return_value.returncode = answer
-        assert monitor["approve"]("shutdown") is expected
+        assert monitor["approve"]("restart") is expected
         assert "/usr/bin/kdialog" in run.call_args.args[0]
         assert "--reuid=1000" in run.call_args.args[0]
         assert "/usr/bin/systemctl" not in run.call_args.args[0]
@@ -205,27 +205,34 @@ def test_countdown_guard(
         dialog.poll.return_value = code
         dialog.returncode = code
         watcher.return_value.poll.return_value = activity
-        assert guard(["setpriv"]) is expected
+        assert guard(["setpriv"], "shutdown") is expected
+        assert popen.call_args.args[0][-1] == "shutdown"
 
 
 @pytest.mark.parametrize("changed", [True, False])
-def test_unlocked_switch(monkeypatch: pytest.MonkeyPatch, changed: bool) -> None:
+@pytest.mark.parametrize("action", ["shutdown", "windows"])
+@pytest.mark.parametrize("idle", ["yes", "no"])
+@pytest.mark.parametrize("completed", [True, False])
+def test_unlocked_countdown(
+    monkeypatch: pytest.MonkeyPatch, changed: bool, action: str, idle: str, completed: bool
+) -> None:
     from unittest.mock import Mock, patch
 
     folder = Path("ha-config/desktop")
     monkeypatch.syspath_prepend(str(folder))
     monkeypatch.syspath_prepend(str(folder / "custom_components/desktop_boot"))
     approve = runpy.run_path(str(folder / "monitor.py"))["approve"]
-    countdown = Mock(return_value=True)
+    countdown = Mock(return_value=completed)
     monkeypatch.setitem(approve.__globals__, "countdown", countdown)
     row = "3 1000 user seat0 123 user"
-    props = "User=1000\nType=wayland\nRemote=no\nIdleHint=yes\nLockedHint=no"
+    props = f"User=1000\nType=wayland\nRemote=no\nIdleHint={idle}\nLockedHint=no"
     with (
         patch("subprocess.check_output", side_effect=[row, props, "" if changed else row]),
         patch.object(Path, "glob", return_value=[Path("wayland-0")]),
         patch.object(Path, "is_socket", return_value=True),
         patch("subprocess.run") as run,
     ):
-        assert approve("windows") is not changed
+        assert approve(action) is (completed and not changed)
+        assert countdown.call_args.args[1] == action
         assert "--reuid=1000" in countdown.call_args.args[0]
         run.assert_not_called()

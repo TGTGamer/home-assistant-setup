@@ -107,7 +107,7 @@ def input_devices() -> set[Path]:
     return devices
 
 
-def countdown(command: list[str]) -> bool:
+def countdown(command: list[str], action: str) -> bool:
     # Poll for readiness only. Never read, grab or record any input events.
     devices = input_devices()
     if not devices:
@@ -118,7 +118,7 @@ def countdown(command: list[str]) -> bool:
         for device in devices:
             watcher.register(stack.enter_context(device.open("rb", buffering=0)), select.POLLIN)
         start = time.clock_gettime(time.CLOCK_BOOTTIME)
-        with subprocess.Popen([*command, "/usr/bin/python3", "-I", "-c", script]) as dialog:  # noqa: S603
+        with subprocess.Popen([*command, "/usr/bin/python3", "-I", "-c", script, action]) as dialog:  # noqa: S603
             try:
                 while dialog.poll() is None:
                     if watcher.poll(100) or time.clock_gettime(time.CLOCK_BOOTTIME) - start > 68:
@@ -136,6 +136,7 @@ def countdown(command: list[str]) -> bool:
 
 
 def approve(action: str) -> bool:
+    timed = action in ("windows", "shutdown")
     initial = sessions()
     prompt = None
     for session in initial:
@@ -157,9 +158,7 @@ def approve(action: str) -> bool:
                 "LockedHint",
             ).splitlines()
         )
-        if props.get("LockedHint") == "yes" or (
-            action != "windows" and props.get("IdleHint") == "yes"
-        ):
+        if props.get("LockedHint") == "yes" or (not timed and props.get("IdleHint") == "yes"):
             continue
         # An SSH terminal cannot answer a local KDE dialog. Still check every
         # graphical session before allowing a dashboard-requested OS change.
@@ -186,7 +185,7 @@ def approve(action: str) -> bool:
             f"DBUS_SESSION_BUS_ADDRESS=unix:path={runtime}/bus",
             "QT_QPA_PLATFORM=wayland",
         ]
-        if action == "windows":
+        if timed:
             if prompt is not None or props.get("LockedHint") != "no":
                 return False
             prompt = command
@@ -210,7 +209,7 @@ def approve(action: str) -> bool:
         if result.returncode:
             return False
     if prompt is not None:
-        return countdown(prompt) and sessions() == initial
+        return countdown(prompt, action) and sessions() == initial
     return True
 
 

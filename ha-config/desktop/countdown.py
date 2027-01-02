@@ -31,7 +31,8 @@ from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtWidgets import QApplication, QDialog, QLabel, QPushButton, QVBoxLayout
 
 
-def show_countdown() -> bool:
+def show_countdown(action: str) -> bool:
+    heading = {"windows": "Restarting into Windows", "shutdown": "Shutting down"}[action]
     app = QApplication([])
     dialog = QDialog()
     dialog.setWindowTitle("Home Assistant")
@@ -53,7 +54,7 @@ def show_countdown() -> bool:
             expired = True
             dialog.accept()
             return
-        title.setText(f"<h2>Restarting into Windows in {remaining} seconds</h2>")
+        title.setText(f"<h2>{heading} in {remaining} seconds</h2>")
 
     timer = QTimer(dialog)
     timer.timeout.connect(tick)
@@ -63,4 +64,4 @@ def show_countdown() -> bool:
 
 
 if __name__ == "__main__":
-    sys.exit(0 if show_countdown() else 1)
+    sys.exit(0 if show_countdown(sys.argv[1]) else 1)
